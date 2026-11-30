@@ -59,6 +59,26 @@ function orientacionExif(b: Uint8Array): number {
   return 1;
 }
 
+// EXIF 5 y 7: la foto esta girada Y en espejo (pasa con algunas camaras
+// frontales). Son una trasposicion: 5 cambia x por y; 7 hace lo mismo en la
+// otra diagonal. imagescript no lo trae, asi que se mueve pixel por pixel;
+// se hace despues de achicar, sobre 400 px, para que sea barato. Las formulas
+// se verificaron contra Image.Transpose de Pillow, que es la referencia.
+function trasponer(img: Image, otraDiagonal: boolean): Image {
+  const w = img.width, h = img.height;
+  const src = new Uint32Array(img.bitmap.buffer, img.bitmap.byteOffset, w * h);
+  const out = new Image(h, w);
+  const dst = new Uint32Array(out.bitmap.buffer, out.bitmap.byteOffset, w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const nx = otraDiagonal ? h - 1 - y : y;
+      const ny = otraDiagonal ? w - 1 - x : x;
+      dst[ny * h + nx] = src[y * w + x];
+    }
+  }
+  return out;
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
@@ -91,7 +111,8 @@ Deno.serve(async (req) => {
     const img = await Image.decode(bytes);
     // Image.rotate gira en contra de las manecillas del reloj (lo verifique en
     // el codigo de imagescript 1.2.15). EXIF 6 pide girar 90 a favor: 270 en
-    // contra. Los espejos (2, 4, 5, 7) casi no existen en fotos de telefono.
+    // contra. 5 y 7 van mas abajo (trasponer). 2 y 4 (solo espejo) no
+    // aparecieron en ninguna de las 1.384 fotos de noviembre de 2026.
     const orientacion = orientacionExif(bytes);
     if (orientacion === 3) img.rotate(180);
     else if (orientacion === 6) img.rotate(270);
@@ -104,7 +125,8 @@ Deno.serve(async (req) => {
       if (img.width <= img.height) img.resize(LADO, Image.RESIZE_AUTO);
       else img.resize(Image.RESIZE_AUTO, LADO);
     }
-    const salida = await img.encodeJPEG(CALIDAD);
+    const final = orientacion === 5 ? trasponer(img, false) : orientacion === 7 ? trasponer(img, true) : img;
+    const salida = await final.encodeJPEG(CALIDAD);
 
     const { error: errSubir } = await supabase.storage.from(BUCKET).upload(destino, salida, {
       contentType: "image/jpeg",
@@ -114,7 +136,7 @@ Deno.serve(async (req) => {
     });
     if (errSubir) return json({ ok: false, error: errSubir.message }, 500);
 
-    return json({ ok: true, destino, antes: bytes.length, despues: salida.length, ancho: img.width, alto: img.height, orientacion });
+    return json({ ok: true, destino, antes: bytes.length, despues: salida.length, ancho: final.width, alto: final.height, orientacion });
   } catch (e) {
     // Una foto que no se puede decodificar (formato raro) se queda sin copia:
     // la app cae sola a la original.
