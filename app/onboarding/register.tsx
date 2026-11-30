@@ -457,7 +457,7 @@ export default function RegisterScreen() {
 
           const { error: uploadError } = await supabase.storage
             .from('profile-photos')
-            .upload(filePath, uploadData, { contentType: `image/${fileExt}`, cacheControl: '3600', upsert: true });
+            .upload(filePath, uploadData, { contentType: `image/${fileExt}`, cacheControl: '31536000', upsert: true });
 
           if (!uploadError) {
             const { data: urlData } = supabase.storage.from('profile-photos').getPublicUrl(filePath);

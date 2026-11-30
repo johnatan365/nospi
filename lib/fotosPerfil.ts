@@ -13,6 +13,7 @@
 import { supabase } from '@/lib/supabase';
 import { leerImagenParaSubir, FotoVaciaError } from '@/lib/subirFoto';
 import { compressProfilePhoto } from '@/lib/imageCompress';
+import { rutaMiniatura } from '@/lib/miniatura';
 
 export const MAX_FOTOS = 6;
 
@@ -77,9 +78,13 @@ export async function agregarFoto(
   const timestamp = Date.now();
   const storagePath = `${userId}/${userId}-${timestamp}.jpg`;
 
+  // cacheControl de un ano: el nombre lleva la hora, asi que un archivo nunca
+  // cambia de contenido -- una foto nueva es otro nombre. Con '3600' el
+  // telefono y el navegador la volvian a pedir cada hora, y eso gasta la cuota
+  // de trafico de Supabase (ver lib/miniatura.ts).
   const { error: errorSubida } = await supabase.storage
     .from('profile-photos')
-    .upload(storagePath, bytes, { contentType: 'image/jpeg', cacheControl: '3600', upsert: true });
+    .upload(storagePath, bytes, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true });
   if (errorSubida) throw errorSubida;
 
   const { data: urlData } = supabase.storage.from('profile-photos').getPublicUrl(storagePath);
@@ -110,7 +115,11 @@ export async function quitarFoto(foto: FotoPerfil): Promise<void> {
   await supabase.rpc('compactar_mis_fotos');
 
   if (foto.storage_path) {
-    await supabase.storage.from('profile-photos').remove([foto.storage_path]);
+    // La copia pequena va con ella (lib/miniatura.ts). Si no existe, remove
+    // la ignora sin error.
+    await supabase.storage
+      .from('profile-photos')
+      .remove([foto.storage_path, rutaMiniatura(foto.storage_path)]);
   }
 }
 

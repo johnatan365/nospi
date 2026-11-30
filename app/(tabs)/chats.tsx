@@ -714,7 +714,14 @@ export default function ChatsScreen() {
                       quede sin el. */}
                   <View style={{ position: 'relative' }}>
                   {photoUrl ? (
-                    <Image source={{ uri: photoUrl }} style={styles.avatar} />
+                    <AvatarNospi
+                      url={photoUrl}
+                      gender={item.other_user_gender}
+                      nombre={item.other_user_name}
+                      size={52}
+                      radio={15}
+                      style={styles.avatar}
+                    />
                   ) : locked ? (
                     <View style={[styles.avatar, styles.avatarPlaceholder]}>
                       <Text style={styles.avatarEmoji}>🔒</Text>

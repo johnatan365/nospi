@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { AvatarNospi } from '@/components/AvatarNospi';
+import { AvatarNospi, FotoLiviana } from '@/components/AvatarNospi';
 
 import { useIdioma } from '@/contexts/IdiomaContext';
 // -----------------------------------------------------------------------------
@@ -524,11 +524,11 @@ export default function CatchUpRatingScreen({ eventId, currentUserId, eventType 
                 <Text style={styles.matchSub}>{t('cal.matchSub')}</Text>
                 {matches.map((m) => (
                   <View key={m.user_id} style={styles.matchCard}>
-                    {m.profile_photo_url ? (
-                      <Image source={{ uri: m.profile_photo_url }} style={styles.avatar} />
-                    ) : (
-                      <View style={[styles.avatar, styles.avatarPh]}><Text style={styles.avatarTxt}>{initial(m.name)}</Text></View>
-                    )}
+                    <FotoLiviana
+                      url={m.profile_photo_url}
+                      style={styles.avatar}
+                      respaldo={<View style={[styles.avatar, styles.avatarPh]}><Text style={styles.avatarTxt}>{initial(m.name)}</Text></View>}
+                    />
                     <Text style={[styles.pName, { color: '#241019' }]}>{m.name}</Text>
                     <TouchableOpacity style={styles.chatBtn} onPress={() => openChat(m)} activeOpacity={0.85}>
                       <Text style={styles.chatBtnTxt}>{t('cal.chat')}</Text>

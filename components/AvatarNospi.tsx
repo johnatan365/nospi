@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle, ImageStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image as ExpoImage } from 'expo-image';
+import { miniaturaFoto } from '@/lib/miniatura';
 
 // La foto de alguien, con un respaldo digno cuando no la ha subido.
 //
@@ -30,6 +31,55 @@ export function avatarPorGenero(gender?: string | null) {
   return null;
 }
 
+/**
+ * Para pintar una foto de perfil CHIQUITA: pide la copia pequena y, si falla,
+ * la original; si tambien falla, devuelve null para que se pinte el respaldo.
+ * Ver lib/miniatura.ts para el por que.
+ *
+ * El estado se guarda junto con la URL a la que pertenece: si el componente se
+ * reusa para otra persona (pasa en las listas), arranca de nuevo por la copia
+ * pequena en vez de heredar el fallo de la anterior.
+ */
+export function useFotoLiviana(url?: string | null) {
+  const mini = miniaturaFoto(url);
+  const [estado, setEstado] = useState<{ url: string | null; nivel: number }>({ url: null, nivel: 0 });
+  const nivel = estado.url === (url ?? null) ? estado.nivel : 0;
+  let uri: string | null = null;
+  if (url) {
+    if (nivel === 0) uri = mini;
+    else if (nivel === 1 && mini !== url) uri = url;
+  }
+  const alFallar = () =>
+    setEstado({ url: url ?? null, nivel: nivel === 0 && mini !== url ? 1 : 2 });
+  return { uri, alFallar };
+}
+
+/** Una foto de perfil chiquita, con la copia pequena. `respaldo` sale si no hay foto. */
+export function FotoLiviana({
+  url,
+  style,
+  respaldo = null,
+  transition = 0,
+}: {
+  url?: string | null;
+  style?: StyleProp<ImageStyle>;
+  respaldo?: React.ReactNode;
+  transition?: number;
+}) {
+  const { uri, alFallar } = useFotoLiviana(url);
+  if (!uri) return <>{respaldo}</>;
+  return (
+    <ExpoImage
+      source={{ uri }}
+      style={style}
+      cachePolicy="memory-disk"
+      transition={transition}
+      contentFit="cover"
+      onError={alFallar}
+    />
+  );
+}
+
 export function AvatarNospi({
   url,
   gender,
@@ -50,15 +100,20 @@ export function AvatarNospi({
 }) {
   const borderRadius = radio ?? size / 2;
   const base = { width: size, height: size, borderRadius };
+  // La copia pequena, no la original: aqui la foto nunca pasa de 120 puntos.
+  // Si ni la copia ni la original cargan, sigue de largo al personaje de
+  // Nospi en vez de dejar un circulo vacio.
+  const { uri, alFallar } = useFotoLiviana(url);
 
-  if (url) {
+  if (uri) {
     return (
       <ExpoImage
-        source={{ uri: url }}
+        source={{ uri }}
         style={[base, style]}
         cachePolicy="memory-disk"
         transition={transition}
         contentFit="cover"
+        onError={alFallar}
       />
     );
   }

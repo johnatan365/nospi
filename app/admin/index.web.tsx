@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { nospiColors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import CoronaPremium from '@/components/admin/CoronaPremium';
+import { FotoLiviana } from '@/components/AvatarNospi';
 import { recargarSuscriptoresActivos } from '@/lib/suscriptoresActivos';
 import { Stack, useRouter } from 'expo-router';
 import * as XLSX from 'xlsx';
@@ -8550,7 +8551,7 @@ const handleDeletePaymentAttempt = async (paymentAttemptId: string) => {
                 return (
                   <View key={msg.id} style={styles.eventChatMsgRow}>
                     {msg.sender_photo ? (
-                      <TouchableOpacity onPress={() => setZoomedPhoto(msg.sender_photo)}><Image source={{ uri: msg.sender_photo }} style={styles.eventChatMsgAvatar} /></TouchableOpacity>
+                      <TouchableOpacity onPress={() => setZoomedPhoto(msg.sender_photo)}><FotoLiviana url={msg.sender_photo} style={styles.eventChatMsgAvatar as any} /></TouchableOpacity>
                     ) : (
                       <View style={[styles.eventChatMsgAvatar, styles.eventChatMsgAvatarPlaceholder]}>
                         <Text style={{ fontSize: 12 }}>{isAdmin ? '📣' : '👤'}</Text>
@@ -12112,7 +12113,7 @@ setBulkWhatsAppPending(pending);
                       return (
                         <View key={msg.id} style={styles.eventChatMsgRow}>
                           {msg.sender_photo ? (
-                            <TouchableOpacity onPress={() => setZoomedPhoto(msg.sender_photo)}><Image source={{ uri: msg.sender_photo }} style={styles.eventChatMsgAvatar} /></TouchableOpacity>
+                            <TouchableOpacity onPress={() => setZoomedPhoto(msg.sender_photo)}><FotoLiviana url={msg.sender_photo} style={styles.eventChatMsgAvatar as any} /></TouchableOpacity>
                           ) : (
                             <View style={[styles.eventChatMsgAvatar, styles.eventChatMsgAvatarPlaceholder]}>
                               <Text style={{ fontSize: 12 }}>{isAdmin ? '📣' : '👤'}</Text>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { FotoLiviana } from '@/components/AvatarNospi';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
@@ -88,11 +89,12 @@ export default function MatchPopup({ userId }: Props) {
         <LinearGradient colors={GRAD} style={styles.card} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }}>
           <Text style={styles.boom}>💘</Text>
           <Text style={styles.title}>{t('match.hicisteMatch')}</Text>
-          {match.photo ? (
-            <Image source={{ uri: match.photo }} style={styles.avatar} />
-          ) : (
-            <View style={[styles.avatar, styles.avatarPh]}><Text style={styles.avatarTxt}>{initial(match.name)}</Text></View>
-          )}
+          {/* Copia pequena de la foto (lib/miniatura.ts): el circulo mide 92. */}
+          <FotoLiviana
+            url={match.photo}
+            style={styles.avatar}
+            respaldo={<View style={[styles.avatar, styles.avatarPh]}><Text style={styles.avatarTxt}>{initial(match.name)}</Text></View>}
+          />
           <Text style={styles.name}>{match.name}</Text>
           <Text style={styles.sub}>{t('match.escribele')}</Text>
           <TouchableOpacity style={styles.btn} onPress={openChat} activeOpacity={0.85}>

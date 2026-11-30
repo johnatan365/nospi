@@ -10,7 +10,7 @@ import {
   cargarMisFotos, agregarFoto, quitarFoto, guardarOrden, moverAlFrente,
   FotoPerfil, MAX_FOTOS, LimiteFotosError, FotoVaciaError,
 } from '@/lib/fotosPerfil';
-import { avatarPorGenero } from '@/components/AvatarNospi';
+import { avatarPorGenero, FotoLiviana } from '@/components/AvatarNospi';
 import { useIdioma } from '@/contexts/IdiomaContext';
 
 // La rejilla de "Mis fotos" del perfil.
@@ -187,13 +187,10 @@ export function MisFotos({
         >
           {ladoCasilla === 0 ? null : fotos.map((foto, i) => (
             <View key={foto.id} style={[e.casilla, dimCasilla]}>
-              <ExpoImage
-                source={{ uri: foto.url }}
-                style={e.fotoCasilla}
-                cachePolicy="memory-disk"
-                contentFit="cover"
-                transition={120}
-              />
+              {/* La casilla mide un tercio del ancho: basta la copia pequena
+                  (lib/miniatura.ts). Recien subida, la copia aun no existe y
+                  FotoLiviana muestra la original mientras tanto. */}
+              <FotoLiviana url={foto.url} style={e.fotoCasilla} transition={120} />
               {i === 0 ? (
                 <View style={e.etiquetaPrincipal}>
                   <Text style={e.etiquetaPrincipalTexto}>{t('fotos.principal')}</Text>

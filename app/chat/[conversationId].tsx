@@ -26,7 +26,7 @@ import Reanimated, {
   useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, withDelay,
 } from 'react-native-reanimated';
 import { Image as ExpoImage } from 'expo-image';
-import { AvatarNospi, avatarPorGenero } from '@/components/AvatarNospi';
+import { AvatarNospi, avatarPorGenero, useFotoLiviana } from '@/components/AvatarNospi';
 import { FichaPersona } from '@/components/FichaPersona';
 import { anotarLeidoHasta } from '@/utils/leidoReciente';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -421,7 +421,10 @@ function ChatAvatar({
   /** Para pintar el personaje de Nospi cuando no hay foto. */
   gender?: string | null;
 }) {
-  const [failed, setFailed] = useState(false);
+  // La copia pequena de la foto (lib/miniatura.ts); si no carga, la original,
+  // y si tampoco, el personaje de Nospi.
+  const { uri: fotoUri, alFallar } = useFotoLiviana(uri);
+  const failed = !fotoUri;
   const box = { width: size, height: size, borderRadius: size / 2, marginRight } as const;
   const fuera = alignTop ? { alignSelf: 'flex-start' as const, marginTop: 3 } : null;
   // Quien no subio foto sale con el personaje de Nospi segun su genero, no con
@@ -432,7 +435,7 @@ function ChatAvatar({
   const inner = uri && !failed ? (
     // cache 'force-cache': una vez descargada, la foto se reusa desde el cache
     // (no se vuelve a bajar al salir y volver al chat) -> queda estática.
-    <ExpoImage source={{ uri }} style={box} cachePolicy="memory-disk" transition={0} onError={() => setFailed(true)} />
+    <ExpoImage source={{ uri: fotoUri! }} style={box} cachePolicy="memory-disk" transition={0} onError={alFallar} />
   ) : porDefecto ? (
     <ExpoImage source={porDefecto} style={box} cachePolicy="memory-disk" transition={0} contentFit="cover" />
   ) : (
