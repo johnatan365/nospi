@@ -1128,6 +1128,10 @@ export default function AdminPanelScreen() {
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
   const [subscriptionEvents, setSubscriptionEvents] = useState<any[]>([]);
   const [subscriptionRevenue, setSubscriptionRevenue] = useState<any>(null);
+  // Renovaciones agrupadas por mes (YYYY-MM, hora Colombia) y el mes elegido en
+  // la tarjeta "Renovaciones del mes". Vacio = el mes en curso.
+  const [renovacionesPorMes, setRenovacionesPorMes] = useState<any[]>([]);
+  const [mesRenovacionSel, setMesRenovacionSel] = useState<string>('');
   const [subscriptionsLoading, setSubscriptionsLoading] = useState(false);
   const [subscriptionsLoaded, setSubscriptionsLoaded] = useState(false);
   const [expandedSubscriptionId, setExpandedSubscriptionId] = useState<string | null>(null);
@@ -4931,7 +4935,7 @@ const handleDeletePaymentAttempt = async (paymentAttemptId: string) => {
     if (subscriptionsLoaded && !force) return;
     setSubscriptionsLoading(true);
     try {
-      const [subsRes, eventsRes, revenueRes] = await Promise.all([
+      const [subsRes, eventsRes, revenueRes, porMesRes] = await Promise.all([
         supabase.rpc('get_all_subscriptions_for_admin'),
         // No es get_subscription_events_for_admin (obsoleta): esa filtraba por
         // payment_method = 'subscription', asi que la ficha de cada suscriptor
@@ -4943,6 +4947,8 @@ const handleDeletePaymentAttempt = async (paymentAttemptId: string) => {
         // subscriptions guarda una sola fila por persona con el precio del
         // ciclo actual. Salen de subscription_charges, que es el historial.
         supabase.rpc('get_subscription_revenue_for_admin'),
+        // Lo mismo que la tarjeta de renovaciones, pero partido por mes.
+        supabase.rpc('get_subscription_renewals_by_month_for_admin'),
       ]);
       if (subsRes.error) {
         console.error('Error loading subscriptions:', subsRes.error);
@@ -4959,6 +4965,11 @@ const handleDeletePaymentAttempt = async (paymentAttemptId: string) => {
         console.error('Error loading subscription revenue:', revenueRes.error);
       } else {
         setSubscriptionRevenue((revenueRes.data || [])[0] || null);
+      }
+      if (porMesRes.error) {
+        console.error('Error loading renewals by month:', porMesRes.error);
+      } else {
+        setRenovacionesPorMes(porMesRes.data || []);
       }
       setSubscriptionsLoaded(true);
     } catch (error) {
@@ -6924,7 +6935,22 @@ const handleDeletePaymentAttempt = async (paymentAttemptId: string) => {
       internasFuera > 0 ? `sin $ ${internasFuera.toLocaleString('es-CO')} de cuentas de prueba` : null,
     ].filter(Boolean).join(' · ') || undefined;
 
-    const summaryCards: { label: string; value: string; color: string; sub?: string }[] = [
+    // Renovaciones de un mes puntual. El mes se cuenta en hora Colombia, igual
+    // que la RPC, para que un cobro del 30 a las 9 p.m. no caiga en el mes siguiente.
+    const mesActual = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+    const mesElegido = mesRenovacionSel || mesActual;
+    const nombreMes = (m: string) => {
+      const [y, mm] = m.split('-').map(Number);
+      const t = new Date(Date.UTC(y, mm - 1, 15)).toLocaleDateString('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    };
+    const mesesDisponibles = Array.from(new Set([mesActual, ...renovacionesPorMes.map((r: any) => String(r.mes))])).sort().reverse();
+    const filaMes = renovacionesPorMes.find((r: any) => String(r.mes) === mesElegido);
+    const renovMesTotal = Number(filaMes?.total_renovaciones || 0);
+    const renovMesCobros = Number(filaMes?.cobros || 0);
+    const renovMesPersonas = Number(filaMes?.personas || 0);
+
+    const summaryCards: { label: string; value: string; color: string; sub?: string; extra?: React.ReactNode }[] = [
       { label: 'Suscriptores activos', value: String(activeSubs.length), color: '#059669' },
       { label: 'Cancelados / vencidos', value: String(cancelledSubs.length + expiredSubs.length), color: '#EF4444' },
       { label: 'Ingreso mensual estimado (MRR)', value: `$ ${mrr.toLocaleString('es-CO')} COP`, color: '#6B21A8', sub: notaMrr },
@@ -6941,6 +6967,23 @@ const handleDeletePaymentAttempt = async (paymentAttemptId: string) => {
         // Sin la primera compra de cada persona. Es la plata que llega sin
         // volver a gastar en publicidad, que es lo que hace rentable el modelo.
         sub: `${cobrosRenovacion} cobro${cobrosRenovacion === 1 ? '' : 's'} · ${personasQueRenovaron} persona${personasQueRenovaron === 1 ? '' : 's'}`,
+      },
+      {
+        label: mesElegido === mesActual ? 'Renovaciones este mes' : 'Renovaciones del mes',
+        value: `$ ${renovMesTotal.toLocaleString('es-CO')} COP`,
+        color: '#065F46',
+        sub: `${renovMesCobros} cobro${renovMesCobros === 1 ? '' : 's'} · ${renovMesPersonas} persona${renovMesPersonas === 1 ? '' : 's'}`,
+        extra: (
+          <select
+            value={mesElegido}
+            onChange={(e) => setMesRenovacionSel(e.target.value === mesActual ? '' : e.target.value)}
+            style={{ marginTop: 8, fontSize: 12, padding: '4px 6px', borderRadius: 6, border: '1px solid #D1D5DB', color: '#374151', backgroundColor: 'white' }}
+          >
+            {mesesDisponibles.map((m) => (
+              <option key={m} value={m}>{nombreMes(m)}</option>
+            ))}
+          </select>
+        ),
       },
       { label: 'Renuevan en 7 días', value: String(renewingSoon.length), color: '#D97706' },
       { label: 'Con fallos de cobro', value: String(withFailedCharges.length), color: '#DC2626' },
@@ -6978,6 +7021,7 @@ const handleDeletePaymentAttempt = async (paymentAttemptId: string) => {
                   <div style={{ fontSize: 12, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: 6 }}>{c.label}</div>
                   <div style={{ fontSize: 22, fontWeight: 800, color: c.color }}>{c.value}</div>
                   {c.sub && <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 4 }}>{c.sub}</div>}
+                  {c.extra}
                 </div>
               ))}
             </div>
