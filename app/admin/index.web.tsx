@@ -348,7 +348,7 @@ interface AdminMatch {
   conversation_id: string | null; created_at: string;
 }
 
-type AdminView = 'dashboard' | 'events' | 'users' | 'questions' | 'realtime' | 'reconciliation' | 'subscriptions' | 'promo-codes' | 'stats' | 'moderation' | 'config' | 'origen';
+type AdminView = 'dashboard' | 'events' | 'users' | 'questions' | 'realtime' | 'reconciliation' | 'subscriptions' | 'promo-codes' | 'stats' | 'moderation' | 'config' | 'origen' | 'negocios';
 
 
 
@@ -11588,7 +11588,7 @@ setBulkWhatsAppPending(pending);
     { key: 'questions',    icon: '❓', label: 'Preguntas' },
     { key: 'realtime',     icon: '🔴', label: 'En Vivo' },
     { key: 'reconciliation', icon: '🔄', label: 'Reconciliación' },
-    { key: 'subscriptions', icon: '👑', label: 'Suscripciones' }, { key: 'promo-codes', icon: '🎟️', label: 'Códigos' }, { key: 'stats', icon: '📊', label: 'Estadísticas' }, { key: 'origen', icon: '🎯', label: 'Origen' },
+    { key: 'subscriptions', icon: '👑', label: 'Suscripciones' }, { key: 'promo-codes', icon: '🎟️', label: 'Códigos' }, { key: 'stats', icon: '📊', label: 'Estadísticas' }, { key: 'origen', icon: '🎯', label: 'Origen' }, { key: 'negocios', icon: '🏪', label: 'Negocios' },
     { key: 'no-shows',     icon: '🚫', label: 'No-shows' },
     { key: 'moderation',   icon: '💬', label: 'Comunicación' },
     { key: 'config',       icon: '⚙️', label: 'Config' },
@@ -11719,7 +11719,7 @@ setBulkWhatsAppPending(pending);
                 if (item.key === 'questions') loadQuestions();
                 if (item.key === 'config') { cargarSalas(); cargarStickers(); }
                 if (item.key === 'moderation') { loadGroupChats(); loadChannels(); loadAllDirectConversations(); loadAllMatches(); loadFeedback(); }
-                if (item.key === 'subscriptions') loadSubscriptions(); if (item.key === 'promo-codes') { router.push('/admin/promo-codes'); setSidebarOpen(false); return; } if (item.key === 'stats') { router.push('/admin/stats'); setSidebarOpen(false); return; } if (item.key === 'no-shows') { router.push('/admin/no-shows'); setSidebarOpen(false); return; } if (item.key === 'origen') { router.push('/admin/origen'); setSidebarOpen(false); return; }
+                if (item.key === 'subscriptions') loadSubscriptions(); if (item.key === 'promo-codes') { router.push('/admin/promo-codes'); setSidebarOpen(false); return; } if (item.key === 'stats') { router.push('/admin/stats'); setSidebarOpen(false); return; } if (item.key === 'no-shows') { router.push('/admin/no-shows'); setSidebarOpen(false); return; } if (item.key === 'origen') { router.push('/admin/origen'); setSidebarOpen(false); return; } if (item.key === 'negocios') { router.push('/admin/negocios'); setSidebarOpen(false); return; }
                 setCurrentView(item.key);
                 setSidebarOpen(false);
               }}
