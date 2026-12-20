@@ -14,12 +14,16 @@ type Negocio = {
   id: string; nombre: string; tipo: string; zona: string | null; direccion: string | null;
   telefono: string | null; contacto_nombre: string | null; canal: string | null; instagram: string | null;
   maps_link: string | null; capacidad: number | null; estado: 'activo' | 'prospecto' | 'descartado'; notas: string | null;
+  latitude: number | null; longitude: number | null;
 };
 type Reserva = {
   id: string; event_id: string; negocio_id: string; estado: string; gestiona: string; personas: number | null;
   contactado_at: string | null; respondido_at: string | null; notas: string | null;
 };
-type Evento = { id: string; name: string; type: string; date: string; time: string | null; event_status: string; location_name: string | null };
+type Evento = {
+  id: string; name: string; type: string; date: string; time: string | null; event_status: string; location_name: string | null;
+  location_address: string | null; maps_link: string | null; latitude: number | null; longitude: number | null;
+};
 
 const ZONA = 'America/Bogota';
 const ESTADOS: { key: string; label: string; color: string; bg: string }[] = [
@@ -50,6 +54,9 @@ function hace(iso: string | null) {
   const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
   return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`;
 }
+function coords(lat: number | null, lng: number | null) {
+  return lat != null && lng != null ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` : null;
+}
 function waLink(tel: string | null) {
   const dig = (tel || '').replace(/\D/g, '');
   return dig.length >= 10 && !dig.startsWith('57604') ? `https://wa.me/${dig}` : null;
@@ -79,7 +86,7 @@ export default function NegociosScreen() {
       const [n, r, e, p] = await Promise.all([
         supabase.from('negocios').select('*').order('nombre'),
         supabase.from('reservas_negocio').select('*').order('created_at', { ascending: false }),
-        supabase.from('events').select('id, name, type, date, time, event_status, location_name')
+        supabase.from('events').select('id, name, type, date, time, event_status, location_name, location_address, maps_link, latitude, longitude')
           .gte('date', ahora).is('dividido_at', null).neq('event_status', 'closed').order('date').limit(120),
         supabase.from('events').select('location_name, date').lt('date', ahora).not('location_name', 'is', null).limit(2000),
       ]);
@@ -113,6 +120,19 @@ export default function NegociosScreen() {
     return m;
   }, [negocios, pasados]);
 
+  // Al confirmar una reserva, el evento queda con los datos del lugar: nombre,
+  // direccion, link corto de Maps y coordenadas GPS. NO toca
+  // is_location_revealed: revelar la ubicacion a los usuarios sigue siendo
+  // una decision aparte en Eventos.
+  async function cargarLugarEnEvento(eventId: string, neg: Negocio) {
+    const patch: any = { location_name: neg.nombre, location: neg.nombre };
+    if (neg.direccion) patch.location_address = neg.direccion;
+    if (neg.maps_link) patch.maps_link = neg.maps_link;
+    if (neg.latitude != null && neg.longitude != null) { patch.latitude = neg.latitude; patch.longitude = neg.longitude; }
+    const { error } = await supabase.from('events').update(patch).eq('id', eventId);
+    if (error) window.alert('La reserva quedo, pero no se pudo cargar el lugar en el evento: ' + error.message);
+  }
+
   async function cambiarEstado(r: Reserva, estado: string) {
     setGuardando(r.id);
     const patch: any = { estado, updated_at: new Date().toISOString() };
@@ -121,6 +141,7 @@ export default function NegociosScreen() {
     const { error } = await supabase.from('reservas_negocio').update(patch).eq('id', r.id);
     setGuardando(null);
     if (error) { window.alert('No se pudo guardar: ' + error.message); return; }
+    if (estado === 'confirmado' && negPorId[r.negocio_id]) await cargarLugarEnEvento(r.event_id, negPorId[r.negocio_id]);
     cargar();
   }
   async function asignar(ev: Evento, negocioId: string) {
@@ -142,6 +163,7 @@ export default function NegociosScreen() {
   async function guardarNegocio(neg: Negocio) {
     const datos: any = { ...neg, updated_at: new Date().toISOString() };
     delete datos.id;
+    for (const k of ['latitude', 'longitude']) { const v = datos[k]; datos[k] = v === '' || v == null || isNaN(Number(v)) ? null : Number(v); }
     const res = neg.id ? await supabase.from('negocios').update(datos).eq('id', neg.id) : await supabase.from('negocios').insert(datos);
     if (res.error) { window.alert('No se pudo guardar: ' + res.error.message); return; }
     setEditando(null); cargar();
@@ -204,6 +226,25 @@ export default function NegociosScreen() {
                   </select>
                 </div>
               )}
+              {abierta && neg && abierta.estado === 'confirmado' ? (() => {
+                const gps = coords(ev.latitude, ev.longitude);
+                const falta = !ev.location_address || !ev.maps_link || !gps;
+                return (
+                  <div style={{ marginTop: 10, background: '#ECFDF5', borderRadius: 10, padding: 10, fontSize: 13, color: '#065F46', lineHeight: 1.6 }}>
+                    <div style={{ fontWeight: 800 }}>✅ Reservado — así quedó el lugar en el evento</div>
+                    <div>🏪 {ev.location_name || <i>sin nombre</i>}</div>
+                    <div>📍 {ev.location_address || <i>sin dirección</i>}</div>
+                    <div>🧭 {gps || <i>sin coordenadas GPS</i>}</div>
+                    <div>🗺️ {ev.maps_link ? <a href={ev.maps_link} target="_blank" rel="noreferrer" style={{ color: '#2563EB' }}>{ev.maps_link}</a> : <i>sin link de ubicación</i>}</div>
+                    {falta || (ev.location_name || '') !== neg.nombre ? (
+                      <button style={{ ...btn, marginTop: 6, background: '#065F46', color: 'white', fontSize: 13 }} disabled={guardando === ev.id}
+                        onClick={async () => { setGuardando(ev.id); await cargarLugarEnEvento(ev.id, neg); setGuardando(null); cargar(); }}>
+                        Cargar los datos de {neg.nombre} en el evento
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })() : null}
               {abierta ? (
                 <textarea defaultValue={abierta.notas || ''} placeholder="Notas de la reserva" onBlur={(e) => guardarNota(abierta, e.target.value)}
                   style={{ ...input, marginTop: 10, minHeight: 38, fontFamily: 'inherit' }} />
@@ -237,7 +278,7 @@ export default function NegociosScreen() {
             <option value="descartado">Descartados</option>
           </select>
           <button style={{ ...btn, background: '#6B21A8', color: 'white' }}
-            onClick={() => setEditando({ id: '', nombre: '', tipo: 'restaurante', zona: '', direccion: '', telefono: '', contacto_nombre: '', canal: 'whatsapp', instagram: '', maps_link: '', capacidad: null, estado: 'prospecto', notas: '' })}>
+            onClick={() => setEditando({ id: '', nombre: '', tipo: 'restaurante', zona: '', direccion: '', telefono: '', contacto_nombre: '', canal: 'whatsapp', instagram: '', maps_link: '', capacidad: null, estado: 'prospecto', notas: '', latitude: null, longitude: null })}>
             + Agregar negocio
           </button>
         </div>
@@ -268,9 +309,12 @@ export default function NegociosScreen() {
               <div style={{ marginTop: 8, display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: '#374151' }}>
                 <span>📞 {neg.telefono || 'sin teléfono'}{neg.contacto_nombre ? ` (${neg.contacto_nombre})` : ''}</span>
                 <span>🎉 {h.n} evento{h.n === 1 ? '' : 's'} hechos{h.ultima ? ` · último ${fechaCorta(h.ultima)}` : ''}</span>
+                {coords(neg.latitude, neg.longitude) ? <span>🧭 {coords(neg.latitude, neg.longitude)}</span> : <span style={{ color: '#B45309' }}>🧭 sin coordenadas</span>}
+                {neg.instagram ? <span>📷 {neg.instagram}</span> : null}
                 {neg.capacidad ? <span>👥 hasta {neg.capacidad}</span> : null}
                 {proxima.length ? <span style={{ color: '#6B21A8', fontWeight: 700 }}>Próximo: {proxima.map((e) => e.name.trim()).join(', ')}</span> : null}
               </div>
+              {neg.maps_link ? <div style={{ marginTop: 6, fontSize: 13 }}>🗺️ <a href={neg.maps_link} target="_blank" rel="noreferrer" style={{ color: '#2563EB' }}>{neg.maps_link}</a></div> : null}
               {neg.notas ? <div style={{ marginTop: 6, fontSize: 13, color: '#6B7280' }}>{neg.notas}</div> : null}
             </div>
           );
@@ -284,7 +328,9 @@ export default function NegociosScreen() {
     const set = (k: keyof Negocio, v: any) => setEditando({ ...editando, [k]: v });
     const campo = (label: string, k: keyof Negocio) => (
       <label style={{ display: 'block', marginBottom: 10, fontSize: 13, color: '#374151' }}>{label}
-        <input style={{ ...input, marginTop: 4 }} value={(editando[k] as any) ?? ''} onChange={(e) => set(k, k === 'capacidad' ? (e.target.value ? parseInt(e.target.value, 10) : null) : e.target.value)} />
+        <input style={{ ...input, marginTop: 4 }} value={(editando[k] as any) ?? ''} onChange={(e) => set(k, k === 'capacidad' ? (e.target.value ? parseInt(e.target.value, 10) : null)
+          : (k === 'latitude' || k === 'longitude') ? (e.target.value.trim() && !isNaN(Number(e.target.value)) ? Number(e.target.value) : e.target.value.trim() ? e.target.value : null)
+          : e.target.value)} />
       </label>
     );
     return (
@@ -303,7 +349,7 @@ export default function NegociosScreen() {
             </select>
           </label>
           {campo('Zona', 'zona')}{campo('Dirección', 'direccion')}{campo('Teléfono / WhatsApp', 'telefono')}
-          {campo('Nombre del contacto', 'contacto_nombre')}{campo('Instagram', 'instagram')}{campo('Link de Google Maps', 'maps_link')}{campo('Capacidad', 'capacidad')}
+          {campo('Nombre del contacto', 'contacto_nombre')}{campo('Instagram', 'instagram')}{campo('Link de Google Maps', 'maps_link')}{campo('Latitud (GPS)', 'latitude')}{campo('Longitud (GPS)', 'longitude')}{campo('Capacidad', 'capacidad')}
           <label style={{ display: 'block', marginBottom: 10, fontSize: 13, color: '#374151' }}>Notas
             <textarea style={{ ...input, marginTop: 4, minHeight: 70, fontFamily: 'inherit' }} value={editando.notas || ''} onChange={(e) => set('notas', e.target.value)} />
           </label>

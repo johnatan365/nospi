@@ -1080,6 +1080,20 @@ export default function AdminPanelScreen() {
   const [activeEvents, setActiveEvents] = useState(0);
   // Data lists
   const [events, setEvents] = useState<Event[]>([]);
+  // Reserva abierta o confirmada de cada evento (tablero de la pestana
+  // Negocios): event_id -> estado y nombre del negocio. Con esto la lista de
+  // eventos muestra si el lugar ya esta reservado o todavia no.
+  const [reservaPorEvento, setReservaPorEvento] = useState<Record<string, { estado: string; negocio: string }>>({});
+  const cargarReservasEventos = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('reservas_negocio')
+      .select('event_id, estado, negocios(nombre)')
+      .in('estado', ['por_contactar', 'contactado', 'confirmado']);
+    if (error) { console.error('Error cargando reservas de negocios:', error); return; }
+    const m: Record<string, { estado: string; negocio: string }> = {};
+    (data || []).forEach((r: any) => { m[r.event_id] = { estado: r.estado, negocio: r.negocios?.nombre || '' }; });
+    setReservaPorEvento(m);
+  }, []);
   const [eventStatusFilter, setEventStatusFilter] = useState<'published' | 'draft' | 'closed' | 'all'>('published');
   // Filtro de ciudad de la gestion de eventos. Lista vacia = todas las
   // ciudades. Los eventos nacionales salen siempre, se filtre lo que se
@@ -3080,6 +3094,7 @@ const handleLogin = async () => {
     setEvents(data || []);
     setTotalEvents(data?.length || 0);
     setActiveEvents((data || []).filter((e: any) => e.event_status === 'published').length);
+    cargarReservasEventos();
   };
 
   // esperarTodo = true: no devuelve el control hasta que tambien esten las
@@ -3103,6 +3118,7 @@ const handleLogin = async () => {
         setEvents(eventsData || []);
         setTotalEvents(eventsData?.length || 0);
         setActiveEvents((eventsData || []).filter((e: any) => e.event_status === 'published').length);
+        cargarReservasEventos();
       }
 
       // El panel ya es usable: se libera la pantalla aquí, no al final.
@@ -9838,6 +9854,27 @@ setBulkWhatsAppPending(pending);
                   )}
                 </View>
               )}
+
+              {/* Estado de la reserva del lugar (pestana Negocios). Solo en
+                  eventos que vienen y que se hacen en un local. */}
+              {(() => {
+                if (event.type === 'virtual' || event.type === 'caminata') return null;
+                if (!event.date || new Date(event.date).getTime() < Date.now() - 86400000) return null;
+                const rv = reservaPorEvento[event.id];
+                const est = !rv ? { t: '❗ Lugar sin reservar', c: '#B91C1C', bg: '#FEE2E2' }
+                  : rv.estado === 'confirmado' ? { t: `✅ Reservado en ${rv.negocio}`, c: '#065F46', bg: '#D1FAE5' }
+                  : rv.estado === 'contactado' ? { t: `📞 Esperando respuesta de ${rv.negocio}`, c: '#1E40AF', bg: '#DBEAFE' }
+                  : { t: `⏳ Por contactar: ${rv.negocio}`, c: '#92400E', bg: '#FEF3C7' };
+                const lat = (event as any).latitude; const lng = (event as any).longitude;
+                return (
+                  <View style={[styles.compactInfoRow, { backgroundColor: est.bg, borderRadius: 8, padding: 8, marginTop: 4 }]}>
+                    <Text style={[styles.compactInfoText, { color: est.c, fontWeight: '700', flex: 1 }]}>{est.t}</Text>
+                    {rv?.estado === 'confirmado' && lat != null && lng != null ? (
+                      <Text style={[styles.compactInfoText, { color: est.c }]}>🧭 {Number(lat).toFixed(5)}, {Number(lng).toFixed(5)}</Text>
+                    ) : null}
+                  </View>
+                );
+              })()}
 
               {/* Location — always visible in admin */}
               {(event.location_name || event.location_address) && (
