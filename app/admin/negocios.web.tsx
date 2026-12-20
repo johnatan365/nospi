@@ -78,6 +78,8 @@ export default function NegociosScreen() {
   const [filtroTipo, setFiltroTipo] = useState('todos');
   const [filtroEstadoNeg, setFiltroEstadoNeg] = useState('todos');
   const [editando, setEditando] = useState<Negocio | null>(null);
+  // Filtro del tablero: 'todos', un estado de reserva o 'sin' (eventos sin lugar).
+  const [filtroReserva, setFiltroReserva] = useState<string>('todos');
 
   const cargar = useCallback(async () => {
     setLoading(true); setError(null);
@@ -183,12 +185,20 @@ export default function NegociosScreen() {
     return (
       <div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-          {ESTADOS.slice(0, 3).map((x) => (
-            <span key={x.key} style={{ background: x.bg, color: x.color, padding: '6px 12px', borderRadius: 20, fontSize: 13, fontWeight: 700 }}>{x.label}: {conteo[x.key]}</span>
-          ))}
-          <span style={{ background: '#FDE2E2', color: '#B91C1C', padding: '6px 12px', borderRadius: 20, fontSize: 13, fontWeight: 700 }}>Sin lugar: {conteo.sin}</span>
+          {[{ key: 'todos', label: 'Todos', color: '#6B21A8', bg: '#F3E8FF', n: filas.length },
+            ...ESTADOS.slice(0, 3).map((x) => ({ key: x.key, label: x.label, color: x.color, bg: x.bg, n: conteo[x.key] })),
+            { key: 'sin', label: 'Sin lugar', color: '#B91C1C', bg: '#FDE2E2', n: conteo.sin }].map((c) => {
+            const activo = filtroReserva === c.key;
+            return (
+              <button key={c.key} onClick={() => setFiltroReserva(c.key)}
+                style={{ background: c.bg, color: c.color, padding: '6px 12px', borderRadius: 20, fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                  border: activo ? `2px solid ${c.color}` : '2px solid transparent' }}>
+                {c.label}: {c.n}
+              </button>
+            );
+          })}
         </div>
-        {filas.map(({ ev, abierta, historico }) => {
+        {filas.filter(({ abierta }) => filtroReserva === 'todos' || (filtroReserva === 'sin' ? !abierta : abierta?.estado === filtroReserva)).map(({ ev, abierta, historico }) => {
           const neg = abierta ? negPorId[abierta.negocio_id] : null;
           const info = abierta ? estadoInfo(abierta.estado) : null;
           const tipoNeg = TIPO_EVENTO_A_NEGOCIO[ev.type] || '';
@@ -365,7 +375,7 @@ export default function NegociosScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Negocios y reservas' }} />
-      <div style={{ background: '#F5F3F7', minHeight: '100vh', padding: 16, boxSizing: 'border-box' }}>
+      <div style={{ background: '#F5F3F7', height: '100vh', overflowY: 'auto', padding: 16, boxSizing: 'border-box' }}>
         <div style={{ maxWidth: 900, margin: '0 auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
             <div style={{ fontSize: 22, fontWeight: 800, color: '#6B21A8' }}>🏪 Negocios y reservas</div>
