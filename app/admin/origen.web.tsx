@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { Stack } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import AdminShell from '@/components/admin/AdminShell';
 
 // Panel de ORIGEN DE REGISTROS.
 // La atribucion se captura en public/index.html (primera visita) y se guarda al
@@ -47,7 +48,7 @@ const COLOR: Record<string, string> = {
   directo: '#9CA3AF',
 };
 
-export default function OrigenScreen() {
+function OrigenScreenContenido() {
   // La tabla (canal + tres columnas de 92px) no cabe en un telefono: al canal le
   // quedarian ~70px. Debajo de 768 cada canal se apila en un bloque.
   const { width } = useWindowDimensions();
@@ -247,3 +248,8 @@ const s = StyleSheet.create({
   vacio: { color: '#888', padding: 24, textAlign: 'center' },
   nota: { marginTop: 14, fontSize: 11, color: '#AAA', lineHeight: 17 },
 });
+
+// Con el menu lateral del admin (web), igual que el panel principal.
+export default function OrigenScreen() {
+  return React.createElement(AdminShell, { active: 'origen', children: React.createElement(OrigenScreenContenido) });
+}

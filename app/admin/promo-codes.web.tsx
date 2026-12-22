@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
 import { nospiColors } from '@/constants/Colors';
 import { Stack } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import AdminShell from '@/components/admin/AdminShell';
 
 const SUPABASE_URL = 'https://wjdiraurfbawotlcndmk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndqZGlyYXVyZmJhd290bGNuZG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MDMxMTUsImV4cCI6MjA4NTk3OTExNX0.FxMBafEjIliTDzRBRlnY59i1wEcbIx6u8ZdVf1uxuj8';
@@ -84,7 +85,7 @@ function interestedInLabel(v: string | null) {
   return 'No especificado';
 }
 
-export default function PromoCodesScreen() {
+function PromoCodesScreenContenido() {
   // La tabla de 7 columnas no cabe en un telefono: el codigo y la etiqueta se
   // partian letra por letra. Debajo de 768 cada codigo es una tarjeta.
   const { width } = useWindowDimensions();
@@ -442,3 +443,8 @@ const styles = StyleSheet.create({
   mBtn: { flex: 1, paddingVertical: 10, alignItems: 'center' },
   mBtnDel: { paddingVertical: 10, paddingHorizontal: 18 },
 });
+
+// Con el menu lateral del admin (web), igual que el panel principal.
+export default function PromoCodesScreen() {
+  return React.createElement(AdminShell, { active: 'promo-codes', children: React.createElement(PromoCodesScreenContenido) });
+}

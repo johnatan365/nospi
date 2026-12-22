@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
 import { nospiColors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import CoronaPremium from '@/components/admin/CoronaPremium';
+import AdminShell from '@/components/admin/AdminShell';
 
 interface StrikeDetail {
   id: string;
@@ -37,7 +38,7 @@ function isSuspended(u: UserRow): boolean {
   return !!u.reservas_suspendidas_hasta && new Date(u.reservas_suspendidas_hasta).getTime() > Date.now();
 }
 
-export default function NoShowsScreen() {
+function NoShowsScreenContenido() {
   // En el celular la tabla de 6 columnas no cabe: cada columna queda con ~40px
   // y el texto se parte letra por letra. Debajo de 768 se muestran tarjetas.
   const { width } = useWindowDimensions();
@@ -386,3 +387,8 @@ const styles = StyleSheet.create({
   empty: { color: '#6b7280', padding: 30, textAlign: 'center' },
   foot: { fontSize: 11.5, color: '#9CA3AF', marginTop: 18, lineHeight: 17, maxWidth: 820 },
 });
+
+// Con el menu lateral del admin (web), igual que el panel principal.
+export default function NoShowsScreen() {
+  return React.createElement(AdminShell, { active: 'no-shows', children: React.createElement(NoShowsScreenContenido) });
+}

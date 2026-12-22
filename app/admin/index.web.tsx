@@ -6,7 +6,8 @@ import { supabase } from '@/lib/supabase';
 import CoronaPremium from '@/components/admin/CoronaPremium';
 import { FotoLiviana } from '@/components/AvatarNospi';
 import { recargarSuscriptoresActivos } from '@/lib/suscriptoresActivos';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
+import { ADMIN_NAV_ITEMS } from '@/components/admin/adminNav';
 import * as XLSX from 'xlsx';
 import { formatTimeAmPm } from '@/utils/formatTime';
 import { buscarCiudades, mismaCiudad, textoCiudadesEvento, esNacional, ciudadesDeEvento, ETIQUETA_NACIONAL } from '@/constants/Ciudades';
@@ -954,6 +955,19 @@ export default function AdminPanelScreen() {
     const [broadcastResult, setBroadcastResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [currentView, setCurrentView] = useState<AdminView>('events');
+  // Las paginas aparte del admin (Negocios, Origen, etc.) traen el mismo menu
+  // lateral; al tocar una vista del panel principal llegan aqui con ?vista=<key>.
+  const { vista: vistaParam } = useLocalSearchParams<{ vista?: string }>();
+  useEffect(() => {
+    if (!vistaParam || !ADMIN_NAV_ITEMS.some((i) => i.key === vistaParam && !i.paginaAparte)) return;
+    const v = vistaParam as AdminView;
+    if (v === 'questions') loadQuestions();
+    if (v === 'config') { cargarSalas(); cargarStickers(); }
+    if (v === 'moderation') { loadGroupChats(); loadChannels(); loadAllDirectConversations(); loadAllMatches(); loadFeedback(); }
+    if (v === 'subscriptions') loadSubscriptions();
+    setCurrentView(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vistaParam]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
@@ -11618,18 +11632,7 @@ setBulkWhatsAppPending(pending);
     );
   }
 
-  const NAV_ITEMS: { key: AdminView; icon: string; label: string }[] = [
-    { key: 'dashboard',    icon: '📊', label: 'Dashboard' },
-    { key: 'events',       icon: '🎉', label: 'Eventos' },
-    { key: 'users',        icon: '👤', label: 'Usuarios' },
-    { key: 'questions',    icon: '❓', label: 'Preguntas' },
-    { key: 'realtime',     icon: '🔴', label: 'En Vivo' },
-    { key: 'reconciliation', icon: '🔄', label: 'Reconciliación' },
-    { key: 'subscriptions', icon: '👑', label: 'Suscripciones' }, { key: 'promo-codes', icon: '🎟️', label: 'Códigos' }, { key: 'stats', icon: '📊', label: 'Estadísticas' }, { key: 'origen', icon: '🎯', label: 'Origen' }, { key: 'negocios', icon: '🏪', label: 'Negocios' },
-    { key: 'no-shows',     icon: '🚫', label: 'No-shows' },
-    { key: 'moderation',   icon: '💬', label: 'Comunicación' },
-    { key: 'config',       icon: '⚙️', label: 'Config' },
-  ];
+  const NAV_ITEMS = ADMIN_NAV_ITEMS as { key: AdminView; icon: string; label: string }[];
 
   return (
     <>

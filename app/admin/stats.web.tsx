@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
 import { nospiColors } from '@/constants/Colors';
 import { Stack } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import AdminShell from '@/components/admin/AdminShell';
 
 const SUPABASE_URL = 'https://wjdiraurfbawotlcndmk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndqZGlyYXVyZmJhd290bGNuZG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MDMxMTUsImV4cCI6MjA4NTk3OTExNX0.FxMBafEjIliTDzRBRlnY59i1wEcbIx6u8ZdVf1uxuj8';
@@ -136,7 +137,7 @@ function BarChart({ data, color }: { data: DayBar[]; color: string }) {
   );
 }
 
-export default function StatsScreen() {
+function StatsScreenContenido() {
   // Las dos tablas de 4 columnas no caben en un telefono. Debajo de 768 cada
   // fila se muestra como tarjeta.
   const { width } = useWindowDimensions();
@@ -584,3 +585,8 @@ const styles = StyleSheet.create({
   mLabel: { fontSize: 10, fontWeight: '700', color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: 0.3 },
   mValue: { fontSize: 15, fontWeight: '700', color: '#111', marginTop: 2 },
 });
+
+// Con el menu lateral del admin (web), igual que el panel principal.
+export default function StatsScreen() {
+  return React.createElement(AdminShell, { active: 'stats', children: React.createElement(StatsScreenContenido) });
+}

@@ -29,6 +29,7 @@ import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { nospiColors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import CoronaPremium from '@/components/admin/CoronaPremium';
+import AdminShell from '@/components/admin/AdminShell';
 
 // ── tipos ───────────────────────────────────────────────────────────────────
 
@@ -191,7 +192,7 @@ export function armarGrupos(
 
 // ── pantalla ────────────────────────────────────────────────────────────────
 
-export default function DividirEventoScreen() {
+function DividirEventoScreenContenido() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width } = useWindowDimensions();
   const angosto = width < 900;
@@ -750,3 +751,8 @@ const st = StyleSheet.create({
   btnTxt: { color: '#FFF', fontWeight: '800', fontSize: 14 },
   btnTxtOscuro: { color: '#1D1317', fontWeight: '800', fontSize: 14 },
 });
+
+// Con el menu lateral del admin (web), igual que el panel principal.
+export default function DividirEventoScreen() {
+  return React.createElement(AdminShell, { active: 'events', children: React.createElement(DividirEventoScreenContenido) });
+}
