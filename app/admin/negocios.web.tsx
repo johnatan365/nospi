@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 
 // NEGOCIOS Y RESERVAS
@@ -67,6 +67,8 @@ const input: React.CSSProperties = { padding: '8px 10px', borderRadius: 8, borde
 const btn: React.CSSProperties = { padding: '8px 14px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
 
 export default function NegociosScreen() {
+  const router = useRouter();
+  const volverAlPanel = () => router.replace('/admin');
   const [vista, setVista] = useState<'reservas' | 'directorio'>('reservas');
   const [negocios, setNegocios] = useState<Negocio[]>([]);
   const [reservas, setReservas] = useState<Reserva[]>([]);
@@ -374,11 +376,14 @@ export default function NegociosScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Negocios y reservas' }} />
+      <Stack.Screen options={{ title: 'Negocios y reservas', headerShown: false }} />
       <div style={{ background: '#F5F3F7', height: '100vh', overflowY: 'auto', padding: 16, boxSizing: 'border-box' }}>
         <div style={{ maxWidth: 900, margin: '0 auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-            <div style={{ fontSize: 22, fontWeight: 800, color: '#6B21A8' }}>🏪 Negocios y reservas</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button onClick={volverAlPanel} style={{ ...btn, background: 'white', color: '#6B21A8', border: '1px solid #6B21A8' }}>← Volver al panel</button>
+              <div style={{ fontSize: 22, fontWeight: 800, color: '#6B21A8' }}>🏪 Negocios y reservas</div>
+            </div>
             <button style={{ ...btn, background: '#6B21A8', color: 'white' }} onClick={cargar}>{loading ? 'Actualizando…' : '🔄 Actualizar'}</button>
           </div>
           <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
