@@ -531,6 +531,7 @@ export default function SubscriptionPlansScreen() {
           expired: 'Código no válido o expirado.',
           max_uses_reached: 'Este código ya alcanzó su límite de usos.',
           already_used: 'Ya usaste este código antes.',
+          solo_suscripcion: 'Este código es solo para la suscripción.',
         };
         setPromoError(errorMessages[data?.error] || 'No pudimos validar el código. Intenta de nuevo.');
         return;

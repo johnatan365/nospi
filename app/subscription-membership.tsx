@@ -238,6 +238,37 @@ export default function SubscriptionMembershipScreen() {
   const [subscription, setSubscription] = useState<SubscriptionRow | null>(null);
   const [showCardForm, setShowCardForm] = useState(startCardForm === '1');
   const [processing, setProcessing] = useState(false);
+
+  // Codigo promocional para la suscripcion: baja SOLO el primer cobro. Aqui
+  // solo se valida para mostrar el precio; el servidor (wompi-create-
+  // subscription) lo vuelve a validar y es el que decide cuanto se cobra.
+  const [mostrarCodigo, setMostrarCodigo] = useState(false);
+  const [codigoTexto, setCodigoTexto] = useState('');
+  const [codigoAplicado, setCodigoAplicado] = useState<{ code: string; discount: number } | null>(null);
+  const [codigoError, setCodigoError] = useState<string | null>(null);
+  const [validandoCodigo, setValidandoCodigo] = useState(false);
+  const aplicarCodigoSuscripcion = async () => {
+    if (!codigoTexto.trim() || validandoCodigo) return;
+    setValidandoCodigo(true);
+    setCodigoError(null);
+    try {
+      const { data: { user: u } } = await supabase.auth.getUser();
+      if (!u) { setCodigoError(idioma === 'en' ? 'Sign in to use a code.' : 'Inicia sesión para usar un código.'); return; }
+      const { data, error } = await supabase.rpc('promo_validar_suscripcion', { p_code: codigoTexto.trim(), p_user_id: u.id });
+      if (error || !data?.success) {
+        const msgs: Record<string, string> = idioma === 'en'
+          ? { not_found: 'Invalid or expired code.', no_aplica: 'This code does not apply to the membership.', max_uses_reached: 'This code reached its usage limit.', already_used: 'You already used this code.' }
+          : { not_found: 'Código no válido o expirado.', no_aplica: 'Este código no aplica para la suscripción.', max_uses_reached: 'Este código ya alcanzó su límite de usos.', already_used: 'Ya usaste este código antes.' };
+        setCodigoError(msgs[data?.error] || (idioma === 'en' ? 'We could not validate the code.' : 'No pudimos validar el código.'));
+        return;
+      }
+      setCodigoAplicado({ code: data.code, discount: Number(data.discount_percent) });
+    } catch {
+      setCodigoError(idioma === 'en' ? 'We could not validate the code.' : 'No pudimos validar el código.');
+    } finally {
+      setValidandoCodigo(false);
+    }
+  };
   const [cancelling, setCancelling] = useState(false);
   const [reactivating, setReactivating] = useState(false);
   const [showCancelReasonModal, setShowCancelReasonModal] = useState(false);
@@ -435,6 +466,7 @@ export default function SubscriptionMembershipScreen() {
           userEmail: currentUser.email || '',
           planType: planSeleccionado,
           redirectUrl: 'https://app.nospi.co/payment-callback',
+          promoCode: codigoAplicado?.code || undefined,
         }),
       });
       const result = await response.json();
@@ -921,6 +953,53 @@ export default function SubscriptionMembershipScreen() {
                     />
                     <TextInput style={[styles.input, { flex: 1, minWidth: 0 }]} placeholder="CVC" placeholderTextColor={nospiColors.gray400} keyboardType="number-pad" maxLength={4} value={cardCvc} onChangeText={setCardCvc} autoComplete="cc-csc" importantForAutofill="yes" />
                   </View>
+                  {!codigoAplicado && !mostrarCodigo && (
+                    <TouchableOpacity onPress={() => setMostrarCodigo(true)} style={{ alignItems: 'center', paddingVertical: 10 }} activeOpacity={0.7}>
+                      <Text style={{ fontSize: 14, color: nospiColors.purpleDark, textDecorationLine: 'underline', fontWeight: '500' }}>
+                        {idioma === 'en' ? 'Have a promo code?' : '¿Tienes un código promocional?'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  {!codigoAplicado && mostrarCodigo && (
+                    <View style={{ marginBottom: 10 }}>
+                      <View style={{ flexDirection: 'row' }}>
+                        <TextInput
+                          style={[styles.input, { flex: 1, minWidth: 0, marginRight: 10, marginBottom: 0, textTransform: 'uppercase' }]}
+                          placeholder={idioma === 'en' ? 'Promo code' : 'Código promocional'}
+                          placeholderTextColor={nospiColors.gray400}
+                          value={codigoTexto}
+                          onChangeText={(v) => { setCodigoTexto(v); setCodigoError(null); }}
+                          autoCapitalize="characters"
+                          autoCorrect={false}
+                          onSubmitEditing={aplicarCodigoSuscripcion}
+                          editable={!validandoCodigo}
+                        />
+                        <TouchableOpacity
+                          onPress={aplicarCodigoSuscripcion}
+                          disabled={validandoCodigo || !codigoTexto.trim()}
+                          style={{ paddingHorizontal: 16, borderRadius: 12, backgroundColor: nospiColors.purpleDark, alignItems: 'center', justifyContent: 'center', opacity: validandoCodigo || !codigoTexto.trim() ? 0.6 : 1 }}
+                          activeOpacity={0.8}
+                        >
+                          {validandoCodigo ? <ActivityIndicator color="#fff" size="small" /> : <Text style={{ color: '#fff', fontWeight: '700' }}>{idioma === 'en' ? 'Apply' : 'Aplicar'}</Text>}
+                        </TouchableOpacity>
+                      </View>
+                      {!!codigoError && <Text style={{ fontSize: 12, color: '#A32D2D', marginTop: 6 }}>{codigoError}</Text>}
+                    </View>
+                  )}
+                  {codigoAplicado && (
+                    <View style={{ backgroundColor: '#F3EEFF', borderRadius: 12, padding: 12, marginBottom: 10 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: nospiColors.purpleDark }}>
+                        {idioma === 'en'
+                          ? `✓ Code ${codigoAplicado.code}: ${codigoAplicado.discount}% off your first payment`
+                          : `✓ Código ${codigoAplicado.code}: ${codigoAplicado.discount}% de descuento en tu primer pago`}
+                      </Text>
+                      <Text style={{ fontSize: 12.5, color: '#555', marginTop: 2 }}>
+                        {idioma === 'en'
+                          ? `Then it renews at ${textoPrecio(idioma, planActual.precio, planActual.precioUsd)}.`
+                          : `Después se renueva a ${textoPrecio(idioma, planActual.precio, planActual.precioUsd)}.`}
+                      </Text>
+                    </View>
+                  )}
                   <TouchableOpacity
                     style={styles.subscribeButton}
                     onPress={() => { Keyboard.dismiss(); handleSubscribe(); }}
@@ -929,7 +1008,15 @@ export default function SubscriptionMembershipScreen() {
                   >
                     {processing
                       ? <ActivityIndicator color="#fff" />
-                      : <Text style={styles.subscribeButtonText}>{t('sus.pagarYActivar', { precio: textoPrecio(idioma, planActual.precio, planActual.precioUsd) })}</Text>}
+                      : <Text style={styles.subscribeButtonText}>{t('sus.pagarYActivar', {
+                          precio: codigoAplicado
+                            ? textoPrecio(
+                                idioma,
+                                Math.max(1000, Math.round(planActual.precio * (1 - codigoAplicado.discount / 100))),
+                                Math.round(planActual.precioUsd * (1 - codigoAplicado.discount / 100)),
+                              )
+                            : textoPrecio(idioma, planActual.precio, planActual.precioUsd),
+                        })}</Text>}
                   </TouchableOpacity>
                 </KeyboardAvoidingView>
               )}

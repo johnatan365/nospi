@@ -19,7 +19,16 @@ interface PromoCode {
   label: string | null;
   created_at: string;
   redemption_count: number;
+  aplica_a?: 'evento' | 'suscripcion' | 'ambos';
+  usos_por_persona?: number | null;
 }
+
+const APLICA_LABEL: Record<string, string> = {
+  evento: 'Eventos',
+  suscripcion: 'Suscripción (1er cobro)',
+  ambos: 'Eventos y suscripción',
+};
+const PLAN_LABEL: Record<string, string> = { '1_month': '1 mes', '3_months': '3 meses', '6_months': '6 meses' };
 
 interface RedemptionUser {
   id: string;
@@ -45,6 +54,9 @@ interface Redemption {
   id: string;
   created_at: string;
   discount_percent_applied: number;
+  tipo?: string;
+  plan_type?: string | null;
+  monto_cobrado_cop?: number | null;
   users: RedemptionUser | null;
   events: RedemptionEvent | null;
 }
@@ -101,6 +113,8 @@ function PromoCodesScreenContenido() {
   const [formMaxUses, setFormMaxUses] = useState('');
   const [formExpiresAt, setFormExpiresAt] = useState('');
   const [formLabel, setFormLabel] = useState('');
+  const [formAplicaA, setFormAplicaA] = useState<'evento' | 'suscripcion' | 'ambos'>('evento');
+  const [formUsosPersona, setFormUsosPersona] = useState('1');
   const [formError, setFormError] = useState<string | null>(null);
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -131,6 +145,8 @@ function PromoCodesScreenContenido() {
     setFormMaxUses('');
     setFormExpiresAt('');
     setFormLabel('');
+    setFormAplicaA('evento');
+    setFormUsosPersona('1');
     setFormError(null);
   };
 
@@ -142,6 +158,10 @@ function PromoCodesScreenContenido() {
       setFormError('El porcentaje de descuento debe ser un número entre 1 y 100.');
       return;
     }
+    if (formAplicaA === 'suscripcion' && discountNum >= 100) {
+      setFormError('Para la suscripción el descuento debe ser menor a 100%.');
+      return;
+    }
     setSaving(true);
     try {
       await callAdminPromoCodes({
@@ -151,6 +171,8 @@ function PromoCodesScreenContenido() {
         maxUses: formMaxUses.trim() || null,
         expiresAt: formExpiresAt.trim() ? new Date(formExpiresAt.trim()).toISOString() : null,
         label: formLabel.trim() || null,
+        aplicaA: formAplicaA,
+        usosPorPersona: formUsosPersona.trim() === '' ? 0 : parseInt(formUsosPersona, 10),
       });
       resetForm();
       setShowForm(false);
@@ -231,7 +253,11 @@ function PromoCodesScreenContenido() {
                 <Text style={[styles.redemptionField, isMobile && styles.redemptionFieldMobile]}>
                   📊 Rango edad: {r.users?.age_range_min ?? '—'} - {r.users?.age_range_max ?? '—'}
                 </Text>
-                <Text style={[styles.redemptionField, isMobile && styles.redemptionFieldMobile]}>🎟️ Evento: {r.events?.name || '—'}</Text>
+                <Text style={[styles.redemptionField, isMobile && styles.redemptionFieldMobile]}>
+                  {r.tipo === 'suscripcion'
+                    ? `🔁 Suscripción ${PLAN_LABEL[r.plan_type || ''] || ''}${r.monto_cobrado_cop != null ? ` · cobrado $${Number(r.monto_cobrado_cop).toLocaleString('es-CO')}` : ''}`
+                    : `🎟️ Evento: ${r.events?.name || '—'}`}
+                </Text>
                 <Text style={[styles.redemptionField, isMobile && styles.redemptionFieldMobile]}>💸 Descuento aplicado: {r.discount_percent_applied}%</Text>
               </View>
             </View>
@@ -261,7 +287,26 @@ function PromoCodesScreenContenido() {
           <Text style={styles.formLabel}>Porcentaje de descuento (1-100)</Text>
           <TextInput style={styles.input} placeholder="Ej: 100" value={formDiscount} onChangeText={(t) => setFormDiscount(t.replace(/\D/g, ''))} keyboardType="numeric" />
 
-          <Text style={styles.formLabel}>Máximo de usos (opcional)</Text>
+          <Text style={styles.formLabel}>¿Dónde sirve?</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+            {(['evento', 'suscripcion', 'ambos'] as const).map((op) => (
+              <TouchableOpacity
+                key={op}
+                onPress={() => setFormAplicaA(op)}
+                style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: formAplicaA === op ? nospiColors.purpleDark : '#E5E7EB', backgroundColor: formAplicaA === op ? nospiColors.purpleDark : '#fff' }}
+              >
+                <Text style={{ color: formAplicaA === op ? '#fff' : '#333', fontWeight: '600', fontSize: 13 }}>{APLICA_LABEL[op]}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {formAplicaA !== 'evento' && (
+            <Text style={{ fontSize: 12, color: '#666', marginTop: -6, marginBottom: 12 }}>En la suscripción el descuento aplica solo al primer cobro; las renovaciones salen al precio normal.</Text>
+          )}
+
+          <Text style={styles.formLabel}>Usos por persona</Text>
+          <TextInput style={styles.input} placeholder="1 = una sola vez. Vacío = sin límite" value={formUsosPersona} onChangeText={(t) => setFormUsosPersona(t.replace(/\D/g, ''))} keyboardType="numeric" />
+
+          <Text style={styles.formLabel}>Máximo de usos en total (opcional)</Text>
           <TextInput style={styles.input} placeholder="Vacío = sin límite" value={formMaxUses} onChangeText={(t) => setFormMaxUses(t.replace(/\D/g, ''))} keyboardType="numeric" />
 
           <Text style={styles.formLabel}>Fecha de expiración (opcional)</Text>
@@ -313,7 +358,8 @@ function PromoCodesScreenContenido() {
                       )}
                     </TouchableOpacity>
                   </View>
-                  <Text style={styles.mDiscount}>{item.discount_percent}% de descuento</Text>
+                  <Text style={styles.mDiscount}>{item.discount_percent}% de descuento · {APLICA_LABEL[item.aplica_a || 'evento']}</Text>
+                  <Text style={{ fontSize: 12, color: '#666', marginBottom: 6 }}>{item.usos_por_persona ? `${item.usos_por_persona} ${item.usos_por_persona === 1 ? 'vez' : 'veces'} por persona` : 'Sin límite por persona'}</Text>
 
                   <View style={styles.mGrid}>
                     <View style={styles.mCell}>
@@ -347,7 +393,7 @@ function PromoCodesScreenContenido() {
                 <>
                   <View style={styles.tableRow}>
                     <Text style={[styles.td, { flex: 1.1, fontWeight: '700', color: nospiColors.purpleDark }]}>{item.code}</Text>
-                    <Text style={[styles.td, { flex: 0.7 }]}>{item.discount_percent}%</Text>
+                    <Text style={[styles.td, { flex: 0.7 }]}>{`${item.discount_percent}%\n${APLICA_LABEL[item.aplica_a || 'evento']}\n${item.usos_por_persona ? `${item.usos_por_persona}x persona` : 'sin límite x persona'}`}</Text>
                     <Text style={[styles.td, { flex: 1 }]}>{`${item.current_uses}${item.max_uses ? ` / ${item.max_uses}` : ''}`}</Text>
                     <Text style={[styles.td, { flex: 1 }]}>{formatDate(item.expires_at)}</Text>
                     <Text style={[styles.td, { flex: 1.1, color: '#666' }]}>{item.label || '—'}</Text>

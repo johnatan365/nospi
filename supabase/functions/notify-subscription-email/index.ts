@@ -107,6 +107,31 @@ function htmlParagraph(txt: string, opts?: { muted?: boolean }): string {
   return `<p style="margin:0 0 12px; font-size:${size}; color:${color}; line-height:1.6; font-family: -apple-system, Helvetica, Arial, sans-serif;">${txt}</p>`;
 }
 
+// Codigo promocional usado en la suscripcion que se acaba de cobrar (ultimas 3
+// horas). Se busca en la base con la service role: no se le cree al celular.
+async function promoDeSuscripcion(userEmail: string): Promise<{ code: string; discount: number; monto: number | null } | null> {
+  try {
+    const url = Deno.env.get('SUPABASE_URL') || 'https://wjdiraurfbawotlcndmk.supabase.co';
+    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    if (!key || !userEmail) return null;
+    const h = { apikey: key, Authorization: `Bearer ${key}` };
+    const u = await fetch(`${url}/rest/v1/users?select=id&email=eq.${encodeURIComponent(userEmail)}&limit=1`, { headers: h }).then((r) => r.json());
+    const userId = Array.isArray(u) && u[0]?.id;
+    if (!userId) return null;
+    const desde = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+    const r = await fetch(
+      `${url}/rest/v1/promo_code_redemptions?select=discount_percent_applied,monto_cobrado_cop,promo_codes(code)&user_id=eq.${userId}&tipo=eq.suscripcion&created_at=gte.${encodeURIComponent(desde)}&order=created_at.desc&limit=1`,
+      { headers: h },
+    ).then((res) => res.json());
+    const fila = Array.isArray(r) && r[0];
+    if (!fila?.promo_codes?.code) return null;
+    return { code: fila.promo_codes.code, discount: Number(fila.discount_percent_applied), monto: fila.monto_cobrado_cop ?? null };
+  } catch (e) {
+    console.error('notify-subscription-email: error buscando codigo promo:', e);
+    return null;
+  }
+}
+
 // Correo interno al ADMIN para los tres tipos de evento de suscripcion.
 async function sendAdminSubscriptionEmail(
   kind: 'subscribed' | 'cancelled' | 'reactivated',
@@ -143,14 +168,20 @@ async function sendAdminSubscriptionEmail(
         nextChargeText ? `Proximo cobro: ${nextChargeText}` : null,
       ];
     } else {
-      subject = `💰 Nueva suscripcion (${planText}): ${nombre}`;
+      const promo = await promoDeSuscripcion(params.userEmail);
+      subject = promo
+        ? `🎟️ PROMO ${promo.code} — Nueva suscripcion (${planText}): ${nombre}`
+        : `💰 Nueva suscripcion (${planText}): ${nombre}`;
       lines = [
         `${params.userName || 'Un usuario'} se suscribio a Nospi.`,
         '',
         `Usuario: ${params.userName || '-'}`,
         `Correo: ${params.userEmail}`,
         `Plan: ${planText}`,
-        priceText ? `Valor: ${priceText}` : null,
+        promo
+          ? `🎟️ Código promocional: ${promo.code} (−${promo.discount}% en el primer cobro${promo.monto != null ? `, cobrado $${Number(promo.monto).toLocaleString('es-CO')} COP` : ''})`
+          : null,
+        priceText ? `Valor${promo ? ' (renovaciones)' : ''}: ${priceText}` : null,
         nextChargeText ? `Proximo cobro: ${nextChargeText}` : null,
       ];
     }
@@ -211,7 +242,12 @@ Deno.serve(async (req: Request) => {
     let bodyHtml = '';
 
     if (type === 'subscribed') {
-      const priceText = textoValor(price, planType);
+      const promoUsuario = await promoDeSuscripcion(userEmail);
+      const valorPlan = textoValor(price, planType);
+      // Con codigo: el primer cobro fue menor y las renovaciones salen al precio del plan.
+      const priceText = promoUsuario && promoUsuario.monto != null
+        ? `$${Number(promoUsuario.monto).toLocaleString('es-CO')} COP hoy con tu código ${promoUsuario.code} (−${promoUsuario.discount}%). Las renovaciones: ${valorPlan}`
+        : valorPlan;
       const nextChargeText = nextChargeDate ? formatDateBogota(nextChargeDate) : '';
 
       subject = meses === 1

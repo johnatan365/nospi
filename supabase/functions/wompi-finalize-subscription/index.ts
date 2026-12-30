@@ -196,9 +196,22 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // El plan sale de lo que se pago.
+    // El plan sale de lo que se pago. Si se cobro con codigo promocional, el
+    // plan y el precio lleno salen de suscripcion_promo_pendiente (lo guardo
+    // wompi-create-subscription con esta misma referencia).
     const pagadoCOP = Math.round(Number(tx.amount_in_cents || 0) / 100);
-    const plan = await planPorMontoPagado(supabase, pagadoCOP);
+    const { data: promoPend } = await supabase
+      .from('suscripcion_promo_pendiente')
+      .select('*')
+      .eq('reference', tx.reference)
+      .maybeSingle();
+    const conPromo = !!promoPend && Number(promoPend.monto_cop) === pagadoCOP && promoPend.user_id === userId;
+    const plan = conPromo
+      ? {
+          ...(PLANES.find((p) => p.clave === promoPend.plan_type) || PLANES[2]),
+          precio: Number(promoPend.precio_lleno_cop),
+        }
+      : await planPorMontoPagado(supabase, pagadoCOP);
     if (!plan) {
       console.error('wompi-finalize-subscription: lo pagado no alcanza para ningun plan', JSON.stringify({ tx: tx.id, userId, pagadoCOP }));
       return json({ error: 'El valor pagado no corresponde a ningún plan. Escríbenos por soporte.', status: 'ERROR' }, 409);
@@ -248,6 +261,14 @@ Deno.serve(async (req: Request) => {
         status: 'GUARDADO_FALLIDO',
         error: 'Tu pago quedó registrado pero no pudimos activar la suscripción. Ya avisamos a soporte.',
       });
+    }
+
+    if (conPromo) {
+      await supabase.rpc('promo_registrar_suscripcion', {
+        p_promo_id: promoPend.promo_code_id, p_user_id: userId, p_plan: plan.clave,
+        p_monto: pagadoCOP, p_descuento: Number(promoPend.discount_percent), p_transaccion: tx.id,
+      });
+      await supabase.from('suscripcion_promo_pendiente').delete().eq('reference', tx.reference);
     }
 
     return json({ status: 'APPROVED', transactionId: tx.id, planType: plan.clave, price: plan.precio, nextChargeDate: nextCharge.toISOString() });

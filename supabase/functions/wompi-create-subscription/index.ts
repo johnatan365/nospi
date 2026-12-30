@@ -114,6 +114,7 @@ Deno.serve(async (req: Request) => {
       userEmail,
       planType,
       redirectUrl,
+      promoCode,
     } = await req.json();
 
     if (!cardToken || !acceptanceToken || !userId || !userEmail) {
@@ -150,7 +151,29 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     const parsed = Number(priceRow?.value);
     const price = Number.isFinite(parsed) && parsed > 0 ? parsed : plan.respaldo;
-    const amountInCents = Math.round(price * 100);
+
+    // Codigo promocional: baja SOLO este primer cobro. En subscriptions.price
+    // queda el precio lleno, asi las renovaciones salen normales. Se valida en
+    // el servidor (no se le cree al celular).
+    let promo: { id: string; code: string; discount: number } | null = null;
+    if (typeof promoCode === 'string' && promoCode.trim()) {
+      const { data: val } = await supabase.rpc('promo_validar_suscripcion', { p_code: promoCode.trim(), p_user_id: userId });
+      if (!val?.success) {
+        const mensajes: Record<string, string> = {
+          not_found: 'Código no válido o expirado.',
+          no_aplica: 'Este código no aplica para la suscripción.',
+          max_uses_reached: 'Este código ya alcanzó su límite de usos.',
+          already_used: 'Ya usaste este código antes.',
+        };
+        return new Response(JSON.stringify({ error: mensajes[val?.error] || 'Código no válido.', stage: 'promo' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      promo = { id: val.promo_code_id, code: val.code, discount: Number(val.discount_percent) };
+    }
+    const montoCobrado = promo ? Math.max(1000, Math.round(price * (1 - promo.discount / 100))) : price;
+    const amountInCents = Math.round(montoCobrado * 100);
 
     const sourceBody: Record<string, unknown> = {
       type: 'CARD',
@@ -201,6 +224,15 @@ Deno.serve(async (req: Request) => {
 
     const reference = `nospi_sub_${userId}_${Date.now()}`;
     const signature = await generateSignature(reference, amountInCents, 'COP');
+
+    // Si el cobro queda en verificacion, finalize y el webhook leen de aqui el
+    // plan, el precio lleno y el codigo usado.
+    if (promo) {
+      await supabase.from('suscripcion_promo_pendiente').insert({
+        reference, user_id: userId, promo_code_id: promo.id, plan_type: plan.clave,
+        precio_lleno_cop: price, monto_cop: montoCobrado, discount_percent: promo.discount,
+      });
+    }
 
     const txRes = await fetch(`${WOMPI_API_URL}/transactions`, {
       method: 'POST',
@@ -294,8 +326,16 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (promo) {
+      await supabase.rpc('promo_registrar_suscripcion', {
+        p_promo_id: promo.id, p_user_id: userId, p_plan: plan.clave,
+        p_monto: montoCobrado, p_descuento: promo.discount, p_transaccion: txData.data.id,
+      });
+      await supabase.from('suscripcion_promo_pendiente').delete().eq('reference', reference);
+    }
+
     return new Response(
-      JSON.stringify({ status: txStatus, transactionId: txData.data.id, planType: plan.clave, price, nextChargeDate: nextCharge.toISOString() }),
+      JSON.stringify({ status: txStatus, transactionId: txData.data.id, planType: plan.clave, price, montoCobrado, promoCode: promo?.code || null, nextChargeDate: nextCharge.toISOString() }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   } catch (error: any) {

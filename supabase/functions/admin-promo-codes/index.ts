@@ -77,7 +77,7 @@ serve(async (req) => {
     }
 
     if (action === 'create') {
-      const { code, discountPercent, maxUses, expiresAt, label } = body;
+      const { code, discountPercent, maxUses, expiresAt, label, aplicaA, usosPorPersona } = body;
 
       if (!code || typeof code !== 'string' || !code.trim()) {
         return jsonResponse({ error: 'El codigo es requerido' }, 400);
@@ -93,7 +93,16 @@ serve(async (req) => {
         label: label || null,
         max_uses: maxUses ? parseInt(maxUses, 10) : null,
         expires_at: expiresAt || null,
+        // Donde sirve: 'evento' (pago de un evento), 'suscripcion' (primer cobro) o 'ambos'.
+        aplica_a: ['evento', 'suscripcion', 'ambos'].includes(aplicaA) ? aplicaA : 'evento',
+        // Veces que cada persona puede usarlo. Vacio o 0 = sin limite. Por defecto 1.
+        usos_por_persona: usosPorPersona === undefined || usosPorPersona === null || usosPorPersona === ''
+          ? 1
+          : (parseInt(usosPorPersona, 10) > 0 ? parseInt(usosPorPersona, 10) : null),
       };
+      if (insertData.aplica_a === 'suscripcion' && discount >= 100) {
+        return jsonResponse({ error: 'Para la suscripcion el descuento debe ser menor a 100%' }, 400);
+      }
 
       const { data, error } = await supabase
         .from('promo_codes')
@@ -115,7 +124,7 @@ serve(async (req) => {
         return jsonResponse({ error: 'id y updates son requeridos' }, 400);
       }
 
-      const ALLOWED = ['discount_percent', 'max_uses', 'expires_at', 'active', 'label'];
+      const ALLOWED = ['discount_percent', 'max_uses', 'expires_at', 'active', 'label', 'aplica_a', 'usos_por_persona'];
       const cleanUpdates: Record<string, any> = {};
       for (const key of ALLOWED) {
         if (key in updates) cleanUpdates[key] = updates[key];
@@ -156,6 +165,9 @@ serve(async (req) => {
           id,
           created_at,
           discount_percent_applied,
+          tipo,
+          plan_type,
+          monto_cobrado_cop,
           users:user_id ( id, name, email, phone, city, country, gender, interested_in, age, age_range_min, age_range_max ),
           events:event_id ( id, name, date )
         `)

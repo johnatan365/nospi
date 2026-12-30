@@ -495,9 +495,41 @@ function addOneMonth(d: Date): Date {
   return nd;
 }
 
+// Planes por monto pagado (igual que wompi-finalize-subscription): de mayor a
+// menor, el plan mas largo que alcance a cubrir lo pagado.
+const PLANES_SUB = [
+  { clave: '6_months', meses: 6, configKey: 'subscription_price_6m' },
+  { clave: '3_months', meses: 3, configKey: 'subscription_price_3m' },
+  { clave: '1_month', meses: 1, configKey: 'subscription_price' },
+];
+
+// Decide plan y precio de una suscripcion inicial aprobada. Si se cobro con
+// codigo promocional (suscripcion_promo_pendiente), el plan sale de ahi y el
+// precio guardado es el LLENO (las renovaciones salen sin descuento). Si no, el
+// plan sale de lo que se pago.
+async function planDeSuscripcion(supabase: any, reference: string, pagadoCOP: number): Promise<{ clave: string; meses: number; precio: number; promo: any | null }> {
+  const { data: pend } = await supabase
+    .from('suscripcion_promo_pendiente')
+    .select('*')
+    .eq('reference', reference)
+    .maybeSingle();
+  if (pend && Number(pend.monto_cop) === pagadoCOP) {
+    const meses = pend.plan_type === '6_months' ? 6 : pend.plan_type === '3_months' ? 3 : 1;
+    return { clave: pend.plan_type, meses, precio: Number(pend.precio_lleno_cop), promo: pend };
+  }
+  const { data } = await supabase.from('app_config').select('key, value').in('key', PLANES_SUB.map((p) => p.configKey));
+  const precios: Record<string, number> = {};
+  for (const fila of data || []) precios[(fila as any).key] = Number((fila as any).value);
+  for (const p of PLANES_SUB) {
+    const precio = precios[p.configKey];
+    if (Number.isFinite(precio) && precio > 0 && pagadoCOP >= precio) return { clave: p.clave, meses: p.meses, precio, promo: null };
+  }
+  return { clave: '1_month', meses: 1, precio: pagadoCOP || 29900, promo: null };
+}
+
 async function activateSubscriptionFromWebhook(
   supabase: any,
-  params: { userId: string; transactionId: string; amountInCents: number; customerEmail: string; paymentSourceId: string | null },
+  params: { userId: string; transactionId: string; amountInCents: number; customerEmail: string; paymentSourceId: string | null; reference: string },
 ): Promise<void> {
   try {
     const { data: existing } = await supabase
@@ -512,13 +544,15 @@ async function activateSubscriptionFromWebhook(
     }
 
     const now = new Date();
-    const nextCharge = addOneMonth(now);
-    const price = params.amountInCents ? Math.round(params.amountInCents / 100) : 29900;
+    const plan = await planDeSuscripcion(supabase, params.reference, params.amountInCents ? Math.round(params.amountInCents / 100) : 0);
+    const nextCharge = new Date(now);
+    nextCharge.setMonth(nextCharge.getMonth() + plan.meses);
+    const price = plan.precio;
 
     const { error: upsertError } = await supabase.from('subscriptions').upsert(
       {
         user_id: params.userId,
-        plan_type: '1_month',
+        plan_type: plan.clave,
         price,
         status: 'active',
         start_date: now.toISOString(),
@@ -539,6 +573,14 @@ async function activateSubscriptionFromWebhook(
     if (upsertError) {
       console.error('wompi-webhook: error activando suscripcion desde webhook:', upsertError.message);
       return;
+    }
+
+    if (plan.promo) {
+      await supabase.rpc('promo_registrar_suscripcion', {
+        p_promo_id: plan.promo.promo_code_id, p_user_id: params.userId, p_plan: plan.clave,
+        p_monto: Number(plan.promo.monto_cop), p_descuento: Number(plan.promo.discount_percent), p_transaccion: params.transactionId,
+      });
+      await supabase.from('suscripcion_promo_pendiente').delete().eq('reference', params.reference);
     }
 
     await logResult(supabase, `Suscripcion activada automaticamente via webhook para user ${params.userId}`, { tx: params.transactionId });
@@ -745,6 +787,7 @@ Deno.serve(async (req: Request) => {
         amountInCents: tx.amount_in_cents,
         customerEmail: tx.customer_email,
         paymentSourceId: tx.payment_source_id || null,
+        reference: tx.reference,
       });
     } else if (status === 'APPROVED' && subParsed && subParsed.isRenewal) {
       await finalizeRenewalFromWebhook(supabase, { userId: subParsed.userId, transactionId: tx.id });
