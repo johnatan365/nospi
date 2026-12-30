@@ -218,8 +218,10 @@ Deno.serve(async (req) => {
         messaging_product: 'whatsapp', to: destino, type: 'template',
         template: { name: plantilla, language: { code: 'es' }, components: componentes },
       });
+      // Texto tal como le llega a la persona (para verlo en el admin).
+      const texto = PLANTILLAS[plantilla].cuerpo.replace(/\{\{(\d+)\}\}/g, (_m: string, n: string) => variables[Number(n) - 1] ?? '');
       await log({
-        accion, destino, plantilla, ok: r.ok,
+        accion, destino, plantilla, ok: r.ok, texto,
         event_id: body.event_id || null, user_id: body.user_id || null,
         wa_message_id: r.datos?.messages?.[0]?.id || null, detalle: r.datos,
       });

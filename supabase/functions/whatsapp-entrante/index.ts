@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
       // Mensajes que nos escriben: respuesta automatica con el enlace de soporte.
       for (const m of v.messages || []) {
         const de = String(m.from || '');
-        await sb.from('wa_log').insert({ accion: 'entrante', destino: de, wa_message_id: m.id, ok: true, detalle: { tipo: m.type, texto: m.text?.body || null } });
+        await sb.from('wa_log').insert({ accion: 'entrante', destino: de, wa_message_id: m.id, ok: true, texto: m.text?.body || m.button?.text || m.interactive?.button_reply?.title || null, detalle: { tipo: m.type, texto: m.text?.body || null } });
         if (!tokenWa || !de) continue;
 
         const hace12h = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
         });
         const res = await r.json().catch(() => ({}));
         await sb.from('wa_log').insert({
-          accion: 'respuesta_soporte', destino: de, ok: r.ok,
+          accion: 'respuesta_soporte', destino: de, ok: r.ok, texto: RESPUESTA,
           wa_message_id: res?.messages?.[0]?.id || null, detalle: res,
         });
       }

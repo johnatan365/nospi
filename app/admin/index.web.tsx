@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { nospiColors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import CoronaPremium from '@/components/admin/CoronaPremium';
+import WhatsAppAvisos from '@/components/admin/WhatsAppAvisos';
 import { FotoLiviana } from '@/components/AvatarNospi';
 import { recargarSuscriptoresActivos } from '@/lib/suscriptoresActivos';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
@@ -1626,7 +1627,7 @@ export default function AdminPanelScreen() {
   const [eventChatSending, setEventChatSending] = useState(false);
 
   // ── Moderación: visor global de chats privados y matches (solo admin)
-  const [moderationTab, setModerationTab] = useState<'grupos' | 'canales' | 'chats' | 'matches' | 'feedback' | 'retenidos'>('grupos');
+  const [moderationTab, setModerationTab] = useState<'grupos' | 'canales' | 'chats' | 'matches' | 'feedback' | 'retenidos' | 'whatsapp'>('grupos');
 
   // Chats grupales de todos los eventos, en un solo lugar. Antes solo se podian
   // ver entrando evento por evento desde Gestion de eventos.
@@ -8524,6 +8525,12 @@ const handleDeletePaymentAttempt = async (paymentAttemptId: string) => {
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          onPress={() => { setModerationTab('whatsapp'); setActiveModConvId(null); }}
+          style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20, backgroundColor: moderationTab === 'whatsapp' ? '#16a34a' : '#f1f1f4' }}
+        >
+          <Text style={{ fontWeight: '700', fontSize: 13, color: moderationTab === 'whatsapp' ? '#fff' : '#374151' }}>🟢 WhatsApp avisos</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           onPress={() => { loadGroupChats(); loadChannels(); loadAllDirectConversations(); loadAllMatches(); loadUnmatched(); loadFeedback(); cargarRetenidos(); }}
           style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20, backgroundColor: '#e5e7eb' }}
         >
@@ -8541,6 +8548,8 @@ const handleDeletePaymentAttempt = async (paymentAttemptId: string) => {
         <ScrollView style={{ flex: 1 }}>{renderFeedback()}</ScrollView>
       ) : moderationTab === 'retenidos' ? (
         <ScrollView style={{ flex: 1 }}>{renderRetenidos()}</ScrollView>
+      ) : moderationTab === 'whatsapp' ? (
+        <WhatsAppAvisos />
       ) : (
       <View style={[styles.eventChatBody, chatAngosto && styles.eventChatBodyAngosto]}>
         {!(chatAngosto && activeModConvId) && (
