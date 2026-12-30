@@ -173,7 +173,7 @@ export default function EventDetailsScreen() {
     try {
       const { data, error } = await supabase
         .from('appointments')
-        .select('id, checked_in_at')
+        .select('id, checked_in_at, status')
         .eq('user_id', user.id)
         .eq('event_id', id)
         .maybeSingle();
@@ -183,7 +183,10 @@ export default function EventDetailsScreen() {
         return;
       }
 
-      const enrolled = !!data;
+      // Una cita CANCELADA no es estar inscrito. Antes bastaba con que la fila
+      // existiera, y quien cancelaba veia "Ya estas inscrito" (y la direccion
+      // si ya estaba revelada) sin poder volver a reservar ese evento.
+      const enrolled = !!data && (data as any).status !== 'cancelada';
       setIsEnrolled(enrolled);
       setCheckedInAt((data as any)?.checked_in_at ?? null);
     } catch (error) {
