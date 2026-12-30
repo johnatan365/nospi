@@ -79,6 +79,7 @@ export default function EventDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [isEnrolled, setIsEnrolled] = useState(false);
+  const [sinSaldo, setSinSaldo] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   // Checkbox de confirmación de lectura: aparece para caminatas autogestionadas
   // (exoneración de responsabilidad) y para bolos (aviso de que la pista y los
@@ -173,7 +174,7 @@ export default function EventDetailsScreen() {
     try {
       const { data, error } = await supabase
         .from('appointments')
-        .select('id, checked_in_at, status')
+        .select('id, checked_in_at, status, payment_method, amount_paid_cop')
         .eq('user_id', user.id)
         .eq('event_id', id)
         .maybeSingle();
@@ -189,6 +190,11 @@ export default function EventDetailsScreen() {
       const enrolled = !!data && (data as any).status !== 'cancelada';
       setIsEnrolled(enrolled);
       setCheckedInAt((data as any)?.checked_in_at ?? null);
+      // Suscripcion, cortesia o codigo al 100%: no hay saldo que devolver, y el
+      // tiquete no puede prometerlo.
+      const pm = String((data as any)?.payment_method || '').toLowerCase();
+      const monto = (data as any)?.amount_paid_cop;
+      setSinSaldo(!!data && (pm === 'subscription' || pm === 'free' || (monto !== null && monto !== undefined && Number(monto) <= 0)));
     } catch (error) {
       console.error('Failed to check enrollment:', error);
     }
@@ -779,7 +785,11 @@ export default function EventDetailsScreen() {
               </View>
 
               <Text style={styles.ticketPolicy}>
-                {t('detalle.pol1')}<Text style={styles.ticketPolicyBold}>{t('detalle.polMas24')}</Text>{t('detalle.pol2')}<Text style={styles.ticketPolicyBold}>{t('detalle.polSaldo')}</Text>{t('detalle.pol3')}<Text style={styles.ticketPolicyBold}>{t('detalle.polMenos24')}</Text>{t('detalle.pol4')}<Text style={styles.ticketPolicyBold}>{t('detalle.polNoAsistes')}</Text>{t('detalle.pol5')}<Text style={styles.ticketPolicyBold}>{t('detalle.polSuspendida')}</Text>{t('detalle.pol6')}
+                {sinSaldo ? (
+                  <>{t('detalle.pol1')}<Text style={styles.ticketPolicyBold}>{t('detalle.polMas24')}</Text>{t('detalle.polSS2')}<Text style={styles.ticketPolicyBold}>{t('detalle.polMenos24')}</Text>{t('detalle.pol4')}<Text style={styles.ticketPolicyBold}>{t('detalle.polNoAsistes')}</Text>{t('detalle.polSS5')}<Text style={styles.ticketPolicyBold}>{t('detalle.polSuspendida')}</Text>{t('detalle.pol6')}</>
+                ) : (
+                  <>{t('detalle.pol1')}<Text style={styles.ticketPolicyBold}>{t('detalle.polMas24')}</Text>{t('detalle.pol2')}<Text style={styles.ticketPolicyBold}>{t('detalle.polSaldo')}</Text>{t('detalle.pol3')}<Text style={styles.ticketPolicyBold}>{t('detalle.polMenos24')}</Text>{t('detalle.pol4')}<Text style={styles.ticketPolicyBold}>{t('detalle.polNoAsistes')}</Text>{t('detalle.pol5')}<Text style={styles.ticketPolicyBold}>{t('detalle.polSuspendida')}</Text>{t('detalle.pol6')}</>
+                )}
               </Text>
 
               <TouchableOpacity

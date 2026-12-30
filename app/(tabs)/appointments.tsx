@@ -56,6 +56,14 @@ const CAJA_ICONO = {
   justifyContent: 'center' as const,
 };
 
+// ¿La cita NO devuelve saldo al cancelar a tiempo? Igual que cancelar_mi_cita:
+// suscripcion, cortesia o lo que entro sin plata (codigo al 100%).
+function citaSinSaldo(a: { payment_method?: string | null; amount_paid_cop?: number | null }): boolean {
+  const pm = String(a?.payment_method || '').toLowerCase();
+  if (pm === 'subscription' || pm === 'free') return true;
+  return a?.amount_paid_cop !== null && a?.amount_paid_cop !== undefined && Number(a.amount_paid_cop) <= 0;
+}
+
 export default function AppointmentsScreen() {
   const { t, idioma } = useIdioma();
   const router = useRouter();
@@ -620,7 +628,13 @@ export default function AppointmentsScreen() {
                       {appointment.payment_method === 'subscription' ? (
                         <View style={styles.refundInfoCard}>
                           <Text style={styles.refundInfoText}>
-                            👑 Esta asistencia está incluida en tu suscripción. Si cancelas, solo liberas tu cupo, no se genera ningún cobro ni reembolso.
+                            👑 Esta asistencia está incluida en tu suscripción. Si cancelas con más de 24 horas, solo liberas tu cupo; con menos de 24 horas te queda una falta.
+                          </Text>
+                        </View>
+                      ) : citaSinSaldo(appointment) ? (
+                        <View style={styles.refundInfoCard}>
+                          <Text style={styles.refundInfoText}>
+                            Este cupo no tuvo un pago, así que no genera saldo. Si cancelas con más de 24 horas, solo liberas tu cupo; con menos de 24 horas te queda una falta.
                           </Text>
                         </View>
                       ) : (
@@ -673,14 +687,6 @@ export default function AppointmentsScreen() {
             <View style={styles.modalContent}>
               <Text style={styles.modalTitle}>{t('citas.cancelarCitaPregunta')}</Text>
               {appointmentToCancel && appointmentToCancel.event && (() => {
-                if (appointmentToCancel.payment_method === 'subscription') {
-                  return (
-                    <Text style={styles.modalSubtitle}>
-                      👑 Esta asistencia está incluida en tu suscripción. Al cancelar solo liberas tu cupo, no se genera ningún cobro ni saldo virtual.
-                    </Text>
-                  );
-                }
-
                 const eventStartTime = appointmentToCancel.event.start_time
                   ? new Date(appointmentToCancel.event.start_time)
                   : new Date(appointmentToCancel.event.date);
@@ -689,7 +695,27 @@ export default function AppointmentsScreen() {
                 const twentyFourHoursMs = 24 * 60 * 60 * 1000;
                 const isWithinRefundWindow = timeDifferenceMs > twentyFourHoursMs;
 
-                const eventPriceNum = precioDesdeConfig(appConfig.event_price, FALLBACK_EVENT_PRICE_COP);
+                // Suscripcion, cortesia y codigo al 100% no generan saldo (igual
+                // que cancelar_mi_cita): a ellos solo se les habla de la falta.
+                if (appointmentToCancel.payment_method === 'subscription') {
+                  return (
+                    <Text style={styles.modalSubtitle}>
+                      {t(isWithinRefundWindow ? 'citas.suscripcionATiempo' : 'citas.suscripcionTarde')}
+                    </Text>
+                  );
+                }
+                if (citaSinSaldo(appointmentToCancel)) {
+                  return (
+                    <Text style={styles.modalSubtitle}>
+                      {t(isWithinRefundWindow ? 'citas.sinSaldoATiempo' : 'citas.sinSaldoTarde')}
+                    </Text>
+                  );
+                }
+
+                // Lo que se devuelve es lo que se pago (con descuento incluido),
+                // no el precio de lista. Las citas viejas sin monto caen al precio.
+                const pagado = Number(appointmentToCancel.amount_paid_cop);
+                const eventPriceNum = pagado > 0 ? pagado : precioDesdeConfig(appConfig.event_price, FALLBACK_EVENT_PRICE_COP);
                 const refundMessage = isWithinRefundWindow
                   ? t('citas.reembolsoSi', { monto: textoPrecio(idioma, eventPriceNum, usdDelEvento(eventPriceNum)) })
                   : t('citas.reembolsoNo');

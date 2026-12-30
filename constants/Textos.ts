@@ -327,6 +327,7 @@ export const TEXTOS: Record<Idioma, Record<string, string>> = {
     'pol.cancel2e': ', no alcanzamos a devolverte el saldo y queda ',
     'pol.cancel2f': 'una falta',
     'pol.cancel2g': ' en tu cuenta: a esa hora tu cupo ya está reservado y el grupo armado.',
+    'pol.sinSaldo': '👑 Si tu cupo está incluido en tu suscripción (o entraste con una cortesía o un código al 100%), no hay saldo de por medio: cancelar a tiempo solo libera tu cupo, y cancelar tarde o no asistir deja la falta igual.',
     'pol.faltasTitulo': 'Cómo se cuentan las faltas',
     'pol.nivel1': 'Aviso',
     'pol.nivel1Desc': 'Primera falta: solo te avisamos, sin bloqueo.',
@@ -525,6 +526,8 @@ export const TEXTOS: Record<Idioma, Record<string, string>> = {
     'detalle.pol5': ', no alcanzamos a devolverte el saldo y tu cuenta podría ',
     'detalle.polSuspendida': 'quedar suspendida',
     'detalle.pol6': ' para reservar por un tiempo.',
+    'detalle.polSS2': ' de anticipación, sin ningún problema. Si lo haces con ',
+    'detalle.polSS5': ', te queda una falta y tu cuenta podría ',
 
 
     // ---------- Pantalla de pago ----------
@@ -1155,7 +1158,11 @@ export const TEXTOS: Record<Idioma, Record<string, string>> = {
     'sus.proximoCobro': 'Próximo cobro:',
     'sus.tarjetaActualizada': 'Tarjeta actualizada',
     'citas.reembolsoSi': '✅ Como cancelas con más de 24 horas de anticipación, recibirás {{monto}} como saldo virtual que podrás usar en tu próximo evento.',
-    'citas.reembolsoNo': '⚠️ La cancelación es con menos de 24 horas de anticipación, por lo que no se realizará reembolso.',
+    'citas.reembolsoNo': '⚠️ La cancelación es con menos de 24 horas de anticipación, por lo que no se realizará reembolso y te queda una falta.',
+    'citas.suscripcionATiempo': '👑 Esta asistencia está incluida en tu suscripción. Al cancelar solo liberas tu cupo, no se genera ningún cobro ni saldo virtual.',
+    'citas.suscripcionTarde': '⚠️ Esta asistencia está incluida en tu suscripción, así que no hay saldo de por medio. Pero como cancelas con menos de 24 horas de anticipación, te queda una falta.',
+    'citas.sinSaldoATiempo': 'Este cupo no tuvo un pago, así que al cancelar solo liberas tu puesto: no se genera saldo virtual.',
+    'citas.sinSaldoTarde': '⚠️ La cancelación es con menos de 24 horas de anticipación, así que te queda una falta.',
     'pago.eligeMetodo': '{{precio}} · elige tu método',
     'pago.disponible': 'Disponible: {{monto}}',
 
@@ -1581,6 +1588,7 @@ export const TEXTOS: Record<Idioma, Record<string, string>> = {
     'pol.cancel2e': ", we can't return the balance and it counts as ",
     'pol.cancel2f': 'a miss',
     'pol.cancel2g': ' on your account: by then your seat is taken and the group is set.',
+    'pol.sinSaldo': '👑 If your seat is included in your subscription (or you joined with a courtesy or a 100% code), there is no balance involved: cancelling in time just frees your seat, and cancelling late or not showing up still counts as a miss.',
     'pol.faltasTitulo': 'How misses are counted',
     'pol.nivel1': 'Warning',
     'pol.nivel1Desc': 'First miss: we just let you know, nothing is blocked.',
@@ -1779,6 +1787,8 @@ export const TEXTOS: Record<Idioma, Record<string, string>> = {
     'detalle.pol5': ', we can’t give the balance back and your account could ',
     'detalle.polSuspendida': 'be suspended',
     'detalle.pol6': ' from booking for a while.',
+    'detalle.polSS2': ' ahead, no problem at all. If you do it with ',
+    'detalle.polSS5': ', it counts as a miss and your account could ',
 
 
     // ---------- Pantalla de pago ----------
@@ -2409,7 +2419,11 @@ export const TEXTOS: Record<Idioma, Record<string, string>> = {
     'sus.proximoCobro': 'Next charge:',
     'sus.tarjetaActualizada': 'Card updated',
     'citas.reembolsoSi': '✅ Since you’re cancelling more than 24 hours ahead, you’ll get {{monto}} back as credit to use at your next event.',
-    'citas.reembolsoNo': '⚠️ You’re cancelling with less than 24 hours to go, so there’s no refund.',
+    'citas.reembolsoNo': '⚠️ You’re cancelling with less than 24 hours to go, so there’s no refund and it counts as a miss.',
+    'citas.suscripcionATiempo': '👑 This seat is included in your subscription. Cancelling just frees your seat: no charge and no credit.',
+    'citas.suscripcionTarde': '⚠️ This seat is included in your subscription, so there’s no balance involved. But since you’re cancelling with less than 24 hours to go, it counts as a miss.',
+    'citas.sinSaldoATiempo': 'This seat had no payment, so cancelling just frees your spot: no credit is generated.',
+    'citas.sinSaldoTarde': '⚠️ You’re cancelling with less than 24 hours to go, so it counts as a miss.',
     'pago.eligeMetodo': '{{precio}} · choose how to pay',
     'pago.disponible': 'Available: {{monto}}',
 

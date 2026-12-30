@@ -75,26 +75,43 @@ function wrapEmail(bodyHtml: string): string {
 function p(txt: string, muted = false): string {
   return `<p style="margin:0 0 12px;font-size:${muted ? '14px' : '16px'};color:${muted ? '#6b7280' : '#1f2937'};line-height:1.6;font-family:-apple-system,Helvetica,Arial,sans-serif;">${txt}</p>`;
 }
-function policyLine(): string {
-  return `<div style="background:#faf3f6;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;color:#5b4a53;line-height:1.55;font-family:-apple-system,Helvetica,Arial,sans-serif;">📋 Si no vas a poder asistir, puedes cancelar desde la app con más de 24 horas de anticipación y te devolvemos tu saldo. Si lo haces con menos de 24 horas o no asistes, no se devuelve el saldo y tu cuenta podría quedar suspendida para reservar. <a href="${POLICY_URL}" style="color:#880E4F;">Ver la política de asistencia</a></div>`;
+// conSaldo: la cita devolvia saldo al cancelar a tiempo. La suscripcion, las
+// cortesias y los codigos al 100% no generan saldo: a esas personas no se les
+// puede decir "te devolvemos tu saldo", solo cuenta la falta.
+function conSaldoDe(apt: any): boolean {
+  const pm = String(apt?.payment_method || '').toLowerCase();
+  if (pm === 'subscription' || pm === 'free') return false;
+  if (apt?.amount_paid_cop !== null && apt?.amount_paid_cop !== undefined && Number(apt.amount_paid_cop) <= 0) return false;
+  return true;
+}
+function policyText(conSaldo: boolean): string {
+  return conSaldo
+    ? 'Si no vas a poder asistir, puedes cancelar desde la app con más de 24 horas de anticipación y te devolvemos tu saldo. Si lo haces con menos de 24 horas o no asistes, no se devuelve el saldo y tu cuenta podría quedar suspendida para reservar.'
+    : 'Si no vas a poder asistir, puedes cancelar desde la app con más de 24 horas de anticipación, sin problema. Si lo haces con menos de 24 horas o no asistes, te queda una falta y tu cuenta podría quedar suspendida para reservar.';
+}
+function policyLine(conSaldo = true): string {
+  return `<div style="background:#faf3f6;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;color:#5b4a53;line-height:1.55;font-family:-apple-system,Helvetica,Arial,sans-serif;">📋 ${policyText(conSaldo)} <a href="${POLICY_URL}" style="color:#880E4F;">Ver la política de asistencia</a></div>`;
 }
 
-function buildStrikeEmail(opts: { firstName: string; eventName: string; eventDate: string; strike: number; suspendedUntilText?: string; supportEmail: string; supportWa: string; kind?: 'no_show' | 'late_cancel' }): { subject: string; html: string; text: string } {
+function buildStrikeEmail(opts: { firstName: string; eventName: string; eventDate: string; strike: number; suspendedUntilText?: string; supportEmail: string; supportWa: string; kind?: 'no_show' | 'late_cancel'; conSaldo?: boolean }): { subject: string; html: string; text: string } {
   const { firstName, eventName, eventDate, strike, suspendedUntilText, supportEmail, supportWa } = opts;
   const late = (opts.kind || 'no_show') === 'late_cancel';
+  const conSaldo = opts.conSaldo !== false;
+  const sinDevolver = conSaldo ? ', así que no alcanzamos a devolverte el saldo' : '';
+  const sinDevolverTxt = conSaldo ? ', asi que no alcanzamos a devolverte el saldo' : '';
   const support = supportLinksHtml(supportEmail, supportWa, eventName);
   if (strike <= 1) {
     const subject = late ? `Cancelaste tarde tu cupo en ${eventName}` : `No confirmaste tu asistencia a ${eventName}`;
     const html = wrapEmail(
       p(`Hola ${firstName},`) +
-      p(late ? `Cancelaste tu cupo en <strong>"${eventName}"</strong> (${eventDate}) con <strong>menos de 24 horas</strong> de anticipación, así que no alcanzamos a devolverte el saldo. Este es tu <strong>primer aviso</strong>: tu cuenta sigue activa sin bloqueos. Si vuelve a pasar (cancelar tarde o no asistir), tu cuenta podría quedar suspendida para reservar.` : `El evento <strong>"${eventName}"</strong> (${eventDate}) ya se cerró y <strong>no quedó confirmada tu asistencia</strong>. Este es tu <strong>primer aviso</strong>: tu cuenta sigue activa sin bloqueos. Si no confirmas tu asistencia en próximos eventos, tu cuenta podría ser suspendida para reservar.`) +
-      policyLine() + support +
+      p(late ? `Cancelaste tu cupo en <strong>"${eventName}"</strong> (${eventDate}) con <strong>menos de 24 horas</strong> de anticipación${sinDevolver}. Este es tu <strong>primer aviso</strong>: tu cuenta sigue activa sin bloqueos. Si vuelve a pasar (cancelar tarde o no asistir), tu cuenta podría quedar suspendida para reservar.` : `El evento <strong>"${eventName}"</strong> (${eventDate}) ya se cerró y <strong>no quedó confirmada tu asistencia</strong>. Este es tu <strong>primer aviso</strong>: tu cuenta sigue activa sin bloqueos. Si no confirmas tu asistencia en próximos eventos, tu cuenta podría ser suspendida para reservar.`) +
+      policyLine(conSaldo) + support +
       p(`Equipo Nospi <span style="color:#880E4F">&#9829;</span>`)
     );
     const text = [
       `Hola ${firstName},`, '',
-      (late ? `Cancelaste tu cupo en "${eventName}" (${eventDate}) con menos de 24 horas de anticipacion, asi que no alcanzamos a devolverte el saldo. Este es tu primer aviso: tu cuenta sigue activa sin bloqueos. Si vuelve a pasar (cancelar tarde o no asistir), tu cuenta podria quedar suspendida para reservar.` : `El evento "${eventName}" (${eventDate}) ya se cerro y no quedo confirmada tu asistencia. Este es tu primer aviso: tu cuenta sigue activa sin bloqueos. Si no confirmas tu asistencia en proximos eventos, tu cuenta podria ser suspendida para reservar.`), '',
-      `Si no vas a poder asistir, puedes cancelar desde la app con mas de 24 horas de anticipacion y te devolvemos tu saldo. Si lo haces con menos de 24 horas o no asistes, no se devuelve el saldo y tu cuenta podria quedar suspendida para reservar. Ver la politica: ${POLICY_URL}`, '',
+      (late ? `Cancelaste tu cupo en "${eventName}" (${eventDate}) con menos de 24 horas de anticipacion${sinDevolverTxt}. Este es tu primer aviso: tu cuenta sigue activa sin bloqueos. Si vuelve a pasar (cancelar tarde o no asistir), tu cuenta podria quedar suspendida para reservar.` : `El evento "${eventName}" (${eventDate}) ya se cerro y no quedo confirmada tu asistencia. Este es tu primer aviso: tu cuenta sigue activa sin bloqueos. Si no confirmas tu asistencia en proximos eventos, tu cuenta podria ser suspendida para reservar.`), '',
+      `${policyText(conSaldo)} Ver la politica: ${POLICY_URL}`, '',
       `Si crees que es un error, escribenos: correo ${supportEmail} (asunto "Revision de mi caso de no asistencia") o WhatsApp https://wa.me/${supportWa}`, '',
       `Equipo Nospi`,
     ].join('\n');
@@ -109,7 +126,7 @@ function buildStrikeEmail(opts: { firstName: string; eventName: string; eventDat
     (strike >= 3
       ? p(`Esta es la penalización máxima. Si vuelve a pasar, revisaremos tu caso manualmente.`, true)
       : p(`Si vuelve a pasar (tercera vez), la suspensión sube a 60 días.`, true)) +
-    policyLine() + support +
+    policyLine(conSaldo) + support +
     p(`Las faltas se borran a los ~4 meses de buen comportamiento.`, true) +
     p(`Equipo Nospi <span style="color:#880E4F">&#9829;</span>`)
   );
@@ -117,7 +134,7 @@ function buildStrikeEmail(opts: { firstName: string; eventName: string; eventDat
     `Hola ${firstName},`, '',
     (late ? `Cancelaste tu cupo en "${eventName}" (${eventDate}) con menos de 24 horas. Es la ${ord} vez que cancelas tarde o no asistes a un evento de Nospi, y por eso tu cuenta queda suspendida para reservar nuevos eventos por ${dias} dias (hasta el ${suspendedUntilText}). Puedes seguir usando la app con normalidad.` : `No quedo confirmada tu asistencia a "${eventName}" (${eventDate}). Es la ${ord} vez que no confirmas tu asistencia a un evento de Nospi, y por eso tu cuenta queda suspendida para reservar nuevos eventos por ${dias} dias (hasta el ${suspendedUntilText}). Puedes seguir usando la app con normalidad.`), '',
     strike >= 3 ? 'Esta es la penalizacion maxima. Si vuelve a pasar, revisaremos tu caso manualmente.' : 'Si vuelve a pasar (tercera vez), la suspension sube a 60 dias.', '',
-    `Si no vas a poder asistir, puedes cancelar desde la app con mas de 24 horas de anticipacion y te devolvemos tu saldo. Si lo haces con menos de 24 horas o no asistes, no se devuelve el saldo y tu cuenta podria quedar suspendida para reservar. Ver la politica: ${POLICY_URL}`, '',
+    `${policyText(conSaldo)} Ver la politica: ${POLICY_URL}`, '',
     `Si crees que es un error, escribenos: correo ${supportEmail} (asunto "Revision de mi caso de no asistencia") o WhatsApp https://wa.me/${supportWa}`, '',
     `Las faltas se borran a los ~4 meses de buen comportamiento.`, '',
     `Equipo Nospi`,
@@ -193,7 +210,7 @@ serve(async (req) => {
       const aptId = String(body.late_cancel_appointment_id);
       const { data: apt, error: aptErr } = await supabase
         .from('appointments')
-        .select('id, user_id, event_id, status, users!inner ( name, email, reservas_suspendidas_hasta ), events!inner ( name, date )')
+        .select('id, user_id, event_id, status, payment_method, amount_paid_cop, users!inner ( name, email, reservas_suspendidas_hasta ), events!inner ( name, date )')
         .eq('id', aptId)
         .maybeSingle();
       if (aptErr || !apt) {
@@ -240,7 +257,7 @@ serve(async (req) => {
       }
       const lcMail = buildStrikeEmail({
         firstName: lcFirst, eventName: lcEvent?.name || 'tu evento', eventDate: fmtDate(lcEvent?.date), strike: lcStrike,
-        suspendedUntilText: lcSuspText, supportEmail, supportWa, kind: 'late_cancel',
+        suspendedUntilText: lcSuspText, supportEmail, supportWa, kind: 'late_cancel', conSaldo: conSaldoDe(apt),
       });
       if (lcUser?.email) await sendEmail(lcUser.email, lcMail.subject, lcMail.html, lcMail.text);
       await sendPush(
@@ -261,7 +278,7 @@ serve(async (req) => {
 
     let consulta = supabase
       .from('appointments')
-      .select('id, user_id, event_id, users!inner ( name, email, reservas_suspendidas_hasta ), events!inner ( name, date )')
+      .select('id, user_id, event_id, payment_method, amount_paid_cop, users!inner ( name, email, reservas_suspendidas_hasta ), events!inner ( name, date )')
       .eq('no_show', true)
       .is('no_show_notified_at', null);
     if (soloEvento) consulta = consulta.eq('event_id', soloEvento);
@@ -341,7 +358,7 @@ serve(async (req) => {
 
         const mail = buildStrikeEmail({
           firstName, eventName: event?.name || 'tu evento', eventDate: fmtDate(event?.date), strike: strikeNumber,
-          suspendedUntilText, supportEmail, supportWa,
+          suspendedUntilText, supportEmail, supportWa, conSaldo: conSaldoDe(apt),
         });
         if (user?.email) await sendEmail(user.email, mail.subject, mail.html, mail.text);
 

@@ -477,7 +477,25 @@ function buildEventStartText(firstName: string, event: any): { subject: string; 
   return { subject, text, html };
 }
 
-function build48hText(firstName: string, event: any, now: Date): { subject: string; text: string; html: string } {
+// ¿Esta cita devuelve saldo si se cancela a tiempo? Igual que cancelar_mi_cita:
+// la suscripcion no genera saldo, y lo que entro sin plata (cortesia, codigo al
+// 100%) tampoco. A ellos no se les puede hablar de "conservar el saldo": solo
+// cuenta la falta.
+function conSaldoDe(apt: any): boolean {
+  const pm = String(apt?.payment_method || '').toLowerCase();
+  if (pm === 'subscription' || pm === 'free') return false;
+  if (apt?.amount_paid_cop !== null && apt?.amount_paid_cop !== undefined && Number(apt.amount_paid_cop) <= 0) return false;
+  return true;
+}
+
+const CANCELAR_VISPERA_CON_SALDO = '¿No puedes ir? Cancela hoy y conservas tu saldo. Mañana ya no alcanzamos a devolverlo y te queda una falta.';
+const CANCELAR_VISPERA_SIN_SALDO = '¿No puedes ir? Cancela hoy, sin problema. Mañana ya es con menos de 24 h y te queda una falta.';
+const POLITICA_CON_SALDO = 'Cancelas gratis hasta 24 h antes y conservas tu saldo. Después pierdes el saldo y te queda una falta en la cuenta.';
+const POLITICA_SIN_SALDO = 'Cancelas hasta 24 h antes, sin problema. Después te queda una falta en la cuenta.';
+const POLITICA_CON_SALDO_HTML = 'Cancelas gratis hasta <strong>24 h antes</strong> y conservas tu saldo. Después pierdes el saldo y <strong>te queda una falta</strong> en la cuenta. <a href="https://app.nospi.co/politica-asistencia" style="color:#880E4F;">Ver política</a>';
+const POLITICA_SIN_SALDO_HTML = 'Cancelas hasta <strong>24 h antes</strong>, sin problema. Después <strong>te queda una falta</strong> en la cuenta. <a href="https://app.nospi.co/politica-asistencia" style="color:#880E4F;">Ver política</a>';
+
+function build48hText(firstName: string, event: any, now: Date, conSaldo = true): { subject: string; text: string; html: string } {
   const virtual = esVirtual(event);
   const formattedDate = formatEventDateBogota(event.date);
   const locationFull = buildLocationFull(event.location_name, event.location_address);
@@ -494,7 +512,7 @@ function build48hText(firstName: string, event: any, now: Date): { subject: stri
     // Si el link del Meet se guarda el mismo dia del evento, este correo ya no
     // es de vispera: se manda el texto de "hoy", que es el que trae los pasos.
     const base = esVispera
-      ? PLANTILLA_VIRTUAL_VISPERA_DEFECTO
+      ? (conSaldo ? PLANTILLA_VIRTUAL_VISPERA_DEFECTO : PLANTILLA_VIRTUAL_VISPERA_DEFECTO.replace(CANCELAR_VISPERA_CON_SALDO, CANCELAR_VISPERA_SIN_SALDO))
       : PLANTILLA_VIRTUAL_HOY_DEFECTO;
     const armado = aplicarComodines(base, {
       nombre: firstName,
@@ -516,8 +534,10 @@ function build48hText(firstName: string, event: any, now: Date): { subject: stri
   const cancelarTexto = esHoy
     ? null
     : esVispera
-      ? '¿No puedes ir? Cancela hoy y conservas tu saldo. Mañana ya no alcanzamos a devolverlo y te queda una falta.'
-      : '¿No puedes ir? Cancela hasta 24 h antes y conservas tu saldo. Después pierdes el saldo y te queda una falta.';
+      ? (conSaldo ? CANCELAR_VISPERA_CON_SALDO : CANCELAR_VISPERA_SIN_SALDO)
+      : conSaldo
+        ? '¿No puedes ir? Cancela hasta 24 h antes y conservas tu saldo. Después pierdes el saldo y te queda una falta.'
+        : '¿No puedes ir? Cancela hasta 24 h antes, sin problema. Después te queda una falta.';
   const subject = esVispera
     ? `Mañana: ${event.name || 'tu evento'}${event.time ? `, ${formatTimeAmPm(event.time)}` : ''}`
     : esHoy
@@ -557,7 +577,7 @@ function build48hText(firstName: string, event: any, now: Date): { subject: stri
   return { subject, text, html };
 }
 
-function build3dText(firstName: string, event: any): { subject: string; text: string; html: string } {
+function build3dText(firstName: string, event: any, conSaldo = true): { subject: string; text: string; html: string } {
   const virtual = esVirtual(event);
   const formattedDate = formatEventDateBogota(event.date);
   const locationFull = buildLocationFull(event.location_name, event.location_address);
@@ -572,7 +592,7 @@ function build3dText(firstName: string, event: any): { subject: string; text: st
       'Nospi 👉 nospi.co/app',
       'Google Meet 👉 nospi.co/meet',
       NOSPI_TIENE, '',
-      'Cancelas gratis hasta 24 h antes y conservas tu saldo. Después pierdes el saldo y te queda una falta en la cuenta.',
+      conSaldo ? POLITICA_CON_SALDO : POLITICA_SIN_SALDO,
       '📋 https://app.nospi.co/politica-asistencia', '',
       '¡Nos pillamos! 😄', 'Equipo Nospi',
     ].filter((l) => l !== null).join('\n');
@@ -584,7 +604,7 @@ function build3dText(firstName: string, event: any): { subject: string; text: st
       htmlParagraph(INSTALAR_VIRTUAL),
       htmlBotonesTienda(true),
       htmlParagraph(NOSPI_TIENE, { muted: true }),
-      htmlParagraph('Cancelas gratis hasta <strong>24 h antes</strong> y conservas tu saldo. Después pierdes el saldo y <strong>te queda una falta</strong> en la cuenta. <a href="https://app.nospi.co/politica-asistencia" style="color:#880E4F;">Ver política</a>', { muted: true }),
+      htmlParagraph(conSaldo ? POLITICA_CON_SALDO_HTML : POLITICA_SIN_SALDO_HTML, { muted: true }),
       htmlParagraph('¡Nos pillamos! 😄', { strong: true }),
     ].join('');
     // Sin boton "Como llegar": no hay a donde llegar.
@@ -599,7 +619,7 @@ function build3dText(firstName: string, event: any): { subject: string; text: st
     '',
     INSTALAR_PRESENCIAL,
     '👉 nospi.co/app', '',
-    'Cancelas gratis hasta 24 h antes y conservas tu saldo. Después pierdes el saldo y te queda una falta en la cuenta.',
+    conSaldo ? POLITICA_CON_SALDO : POLITICA_SIN_SALDO,
     '📋 https://app.nospi.co/politica-asistencia', '',
     '¡Nos pillamos! 😄', 'Equipo Nospi',
   ].filter((l) => l !== null).join('\n');
@@ -610,7 +630,7 @@ function build3dText(firstName: string, event: any): { subject: string; text: st
     htmlParagraph(`📅 <strong>${formattedDate}</strong>${event.time ? ` · <strong>${formatTimeAmPm(event.time)}</strong>` : ''}<br />${event.is_location_revealed && locationFull ? `📍 <strong>${locationFull}</strong>` : '📍 El lugar te lo mandamos un día antes.'}`),
     htmlParagraph(INSTALAR_PRESENCIAL),
     htmlBotonesTienda(),
-    htmlParagraph('Cancelas gratis hasta <strong>24 h antes</strong> y conservas tu saldo. Después pierdes el saldo y <strong>te queda una falta</strong> en la cuenta. <a href="https://app.nospi.co/politica-asistencia" style="color:#880E4F;">Ver política</a>', { muted: true }),
+    htmlParagraph(conSaldo ? POLITICA_CON_SALDO_HTML : POLITICA_SIN_SALDO_HTML, { muted: true }),
     htmlParagraph('¡Nos pillamos! 😄', { strong: true }),
   ].join('');
   const ctaUrl = event.is_location_revealed ? event.maps_link : undefined;
@@ -698,6 +718,9 @@ serve(async (req) => {
     let previewEmail: string | null = null;
     let previewType: string = 'sameday';
     let previewTag: string = '';
+    // preview_sin_saldo: arma el texto de quien no tiene saldo (suscripcion,
+    // cortesia o codigo al 100%) para revisarlo sin esperar a un caso real.
+    let previewSinSaldo = false;
     let sendCorrection = false;
     let sendMesaNotice = false;
     // Numero de WhatsApp que figura en la ficha. Se pasa cuando ese numero
@@ -711,6 +734,7 @@ serve(async (req) => {
       if (body && typeof body.preview_email === 'string' && body.preview_email.length > 0) previewEmail = body.preview_email;
       if (body && typeof body.preview_type === 'string' && ['48h', 'sameday', '3d', 'event_start'].includes(body.preview_type)) previewType = body.preview_type;
       if (body && typeof body.preview_tag === 'string') previewTag = body.preview_tag;
+      if (body && body.preview_sin_saldo === true) previewSinSaldo = true;
       if (body && body.send_correction === true) sendCorrection = true;
       if (body && body.mesa_notice === true) sendMesaNotice = true;
       if (body && typeof body.phone_check === 'string' && body.phone_check.length > 0) phoneCheck = body.phone_check;
@@ -805,8 +829,8 @@ serve(async (req) => {
         // por Nospi. Ningún nombre de una persona concreta del equipo va en
         // texto que pueda terminar delante de la comunidad.
         const nombrePreview = 'Nombre';
-        if (previewType === '48h') built = build48hText(nombrePreview, eventData, now);
-        else if (previewType === '3d') built = build3dText(nombrePreview, eventData);
+        if (previewType === '48h') built = build48hText(nombrePreview, eventData, now, !previewSinSaldo);
+        else if (previewType === '3d') built = build3dText(nombrePreview, eventData, !previewSinSaldo);
         else if (previewType === 'event_start') built = buildEventStartText(nombrePreview, eventData);
         else built = buildSameDayText(nombrePreview, eventData);
         const tagSuffix = previewTag ? ` [${previewTag}]` : '';
@@ -820,7 +844,7 @@ serve(async (req) => {
     if (targetEventId) {
       const { data: appointments48h, error: error48h } = await supabase
         .from('appointments')
-        .select(`id, user_id, event_id, users!inner ( name, email ), events!inner ( name, date, time, location_name, location_address, maps_link, is_location_revealed, type )`)
+        .select(`id, user_id, event_id, payment_method, amount_paid_cop, users!inner ( name, email ), events!inner ( name, date, time, location_name, location_address, maps_link, is_location_revealed, type )`)
         .eq('status', 'confirmada')
         .is('reminder_48h_email_sent_at', null)
         .eq('event_id', targetEventId);
@@ -845,7 +869,7 @@ serve(async (req) => {
             continue;
           }
           const firstName = (user.name || '').trim().split(' ')[0] || 'ahi';
-          const { subject, text, html } = build48hText(firstName, event, now);
+          const { subject, text, html } = build48hText(firstName, event, now, conSaldoDe(apt));
           const { ok } = await sendEmail(user.email, subject, text, html);
           if (ok) await supabase.from('appointments').update({ reminder_48h_email_sent_at: new Date().toISOString() }).eq('id', apt.id);
           results.push({ block: '48h', appointmentId: apt.id, ok });
@@ -864,7 +888,7 @@ serve(async (req) => {
 
       const { data: appointments3d, error: error3d } = await supabase
         .from('appointments')
-        .select(`id, user_id, event_id, users!inner ( name, email ), events!inner ( name, date, time, location_name, location_address, maps_link, is_location_revealed, type )`)
+        .select(`id, user_id, event_id, payment_method, amount_paid_cop, users!inner ( name, email ), events!inner ( name, date, time, location_name, location_address, maps_link, is_location_revealed, type )`)
         .eq('status', 'confirmada')
         .is('reminder_3d_email_sent_at', null)
         .gte('events.date', startOfDayPlus3.toISOString())
@@ -878,7 +902,7 @@ serve(async (req) => {
           const event = (apt as any).events;
           if (!user?.email) continue;
           const firstName = (user.name || '').trim().split(' ')[0] || 'ahi';
-          const { subject, text, html } = build3dText(firstName, event);
+          const { subject, text, html } = build3dText(firstName, event, conSaldoDe(apt));
           const { ok } = await sendEmail(user.email, subject, text, html);
           if (ok) await supabase.from('appointments').update({ reminder_3d_email_sent_at: new Date().toISOString() }).eq('id', apt.id);
           results.push({ block: '3d', appointmentId: apt.id, ok });
@@ -896,7 +920,7 @@ serve(async (req) => {
         if (minutosAhora >= SAMEDAY_SEND_HOUR * 60) {
           const { data: aptsVispera, error: errVispera } = await supabase
             .from('appointments')
-            .select(`id, user_id, event_id, users!inner ( name, email ), events!inner ( name, date, time, location_name, location_address, maps_link, is_location_revealed, type )`)
+            .select(`id, user_id, event_id, payment_method, amount_paid_cop, users!inner ( name, email ), events!inner ( name, date, time, location_name, location_address, maps_link, is_location_revealed, type )`)
             .eq('status', 'confirmada')
             .is('reminder_48h_email_sent_at', null)
             .eq('events.type', 'virtual')
@@ -914,7 +938,7 @@ serve(async (req) => {
                 continue;
               }
               const firstName = (user.name || '').trim().split(' ')[0] || 'ahi';
-              const { subject, text, html } = build48hText(firstName, event, now);
+              const { subject, text, html } = build48hText(firstName, event, now, conSaldoDe(apt));
               const { ok } = await sendEmail(user.email, subject, text, html);
               if (ok) await supabase.from('appointments').update({ reminder_48h_email_sent_at: new Date().toISOString() }).eq('id', apt.id);
               results.push({ block: 'vispera_virtual', appointmentId: apt.id, ok });
@@ -929,7 +953,7 @@ serve(async (req) => {
 
       const { data: appointmentsSameDay, error: errorSameDay } = await supabase
         .from('appointments')
-        .select(`id, user_id, event_id, users!inner ( name, email ), events!inner ( name, date, time, location_name, location_address, maps_link, is_location_revealed, type )`)
+        .select(`id, user_id, event_id, payment_method, amount_paid_cop, users!inner ( name, email ), events!inner ( name, date, time, location_name, location_address, maps_link, is_location_revealed, type )`)
         .eq('status', 'confirmada')
         .is('sameday_reminder_email_sent_at', null)
         .gte('events.date', startOfTodayBogotaUTC.toISOString())

@@ -111,6 +111,23 @@ const PLANTILLAS: Record<string, { cuerpo: string; ejemplo: string[]; boton?: bo
     ].join('\n'),
     ejemplo: ['Laura', 'Cena (8 de enero)', 'jueves, 8 de enero a las 7:00 p. m.'],
   },
+  // La misma confirmacion para quien no tiene saldo que conservar: suscripcion,
+  // cortesia o codigo al 100%. A ellos solo les aplica la falta.
+  nospi_inscripcion_sin_saldo: {
+    cuerpo: [
+      '¡Hola {{1}}! 👋',
+      '',
+      'Tu inscripción a *{{2}}* quedó confirmada.',
+      '📅 {{3}}',
+      '📍 El lugar te lo enviamos un día antes del evento.',
+      '',
+      'Puedes cancelar desde la app hasta 24 h antes, sin ningún problema. Con menos de 24 h o si no llegas, te queda una falta, y con faltas se suspende la cuenta para reservar.',
+      '📋 https://app.nospi.co/politica-asistencia',
+      '',
+      '_Equipo Nospi_',
+    ].join('\n'),
+    ejemplo: ['Laura', 'Cena (8 de enero)', 'jueves, 8 de enero a las 7:00 p. m.'],
+  },
   // Version solo informativa de la alerta de division para Johnatan.
   nospi_aviso_inscritos: {
     cuerpo: [

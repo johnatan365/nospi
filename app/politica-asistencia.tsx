@@ -65,6 +65,7 @@ export default function PoliticaAsistenciaScreen() {
               <Text style={[styles.cardText, { marginTop: 10 }]}>
                 {t('pol.cancel2a')}<Text style={styles.bold}>{t('pol.cancel2b')}</Text>{t('pol.cancel2c')}<Text style={styles.bold}>{t('pol.cancel2d')}</Text>{t('pol.cancel2e')}<Text style={styles.bold}>{t('pol.cancel2f')}</Text>{t('pol.cancel2g')}
               </Text>
+              <Text style={[styles.cardText, { marginTop: 10 }]}>{t('pol.sinSaldo')}</Text>
             </View>
 
             {/* Niveles / suspensiones */}

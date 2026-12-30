@@ -59,9 +59,13 @@ function paymentMethodLabel(pm: string | null | undefined): string {
 
 // ¿Esta forma de pago devuelve saldo al cancelar a tiempo? Los suscriptores y
 // las cortesías/gratis no pagan con saldo, así que no aplica "devolución de saldo".
-function paymentGivesBalanceBack(pm: string | null | undefined): boolean {
+// Tampoco lo que entró sin plata (código promocional al 100%): cancelar_mi_cita
+// solo devuelve lo pagado, y con 0 no hay nada que conservar.
+function paymentGivesBalanceBack(pm: string | null | undefined, amountPaidCop?: number | null): boolean {
   const v = (pm || '').toLowerCase();
-  return v !== 'subscription' && v !== 'free';
+  if (v === 'subscription' || v === 'free') return false;
+  if (amountPaidCop !== null && amountPaidCop !== undefined && Number(amountPaidCop) <= 0) return false;
+  return true;
 }
 
 function formatCop(n: number | null | undefined): string | null {
@@ -134,7 +138,7 @@ function htmlBotonesTienda(virtual = false): string {
 // Todas las funciones de envio devuelven true SOLO si Resend acepto el correo.
 // Antes devolvian void y el error se quedaba en console.error, asi que la fila
 // se marcaba como "enviado" aunque el correo nunca hubiera salido.
-async function sendConfirmationEmail(params: { email: string; firstName: string; eventName: string; formattedDate: string; time: string; paymentMethod?: string | null; eventType?: string | null }): Promise<boolean> {
+async function sendConfirmationEmail(params: { email: string; firstName: string; eventName: string; formattedDate: string; time: string; paymentMethod?: string | null; amountPaidCop?: number | null; eventType?: string | null }): Promise<boolean> {
   if (!RESEND_API_KEY || !params.email) return false;
   try {
     const subject = `Listo, quedaste dentro de ${params.eventName}`;
@@ -145,7 +149,7 @@ async function sendConfirmationEmail(params: { email: string; firstName: string;
     //  - Variante B (suscripcion / cortesia): no hay saldo que devolver.
     // Las dos nombran la falta: a quien no le importa perder el saldo si le
     // importa que le suspendan la cuenta, y la silla vacia nos duele igual.
-    const givesBalanceBack = paymentGivesBalanceBack(params.paymentMethod);
+    const givesBalanceBack = paymentGivesBalanceBack(params.paymentMethod, params.amountPaidCop);
 
     // "Si no llegas" no significa nada en una videollamada: ahi se entra.
     const noAparecer = esVirtual ? 'si no entras' : 'si no llegas';
@@ -437,6 +441,7 @@ serve(async (req) => {
           formattedDate,
           time: formattedTime,
           paymentMethod,
+          amountPaidCop,
           eventType: event.type ?? null,
         });
       }

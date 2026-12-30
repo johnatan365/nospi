@@ -14,6 +14,13 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const GRAPH = 'https://graph.facebook.com/v23.0';
+// ¿La cita devolvia saldo al cancelar a tiempo? Igual que cancelar_mi_cita.
+function sinSaldo(a: any): boolean {
+  const pm = String(a?.payment_method || '').toLowerCase();
+  if (pm === 'subscription' || pm === 'free') return true;
+  return a?.amount_paid_cop !== null && a?.amount_paid_cop !== undefined && Number(a.amount_paid_cop) <= 0;
+}
+
 const SOPORTE = 'https://wa.me/573017714655';
 const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
 const RESPUESTA = [
@@ -150,7 +157,9 @@ Deno.serve(async (req) => {
       const t = `El evento *${evento}* ya empezó, ya no se puede cancelar.`;
       return enviar(de, { type: 'text', text: { body: t } }, t, { event_id: a.event_id, user_id: a.user_id });
     }
-    const suscripcion = a.payment_method === 'subscription';
+    // Sin saldo: suscripcion, cortesia o codigo al 100%. cancelar_mi_cita solo
+    // devuelve lo pagado, asi que a ellos solo les aplica la falta.
+    const suscripcion = sinSaldo(a);
     const tarde = inicio - Date.now() < 24 * 3600 * 1000;
     const texto = tarde
       ? [
@@ -188,10 +197,12 @@ Deno.serve(async (req) => {
     let t: string;
     if (error || !r?.success) {
       t = `No pudimos cancelar tu cupo desde aquí. Cancélalo en la app o escríbenos a soporte 👉 ${SOPORTE}`;
-    } else if (a.payment_method === 'subscription') {
+    } else if (sinSaldo(a)) {
       t = r.tarde
         ? `Listo, tu cupo en *${evento}* quedó cancelado. Como fue con menos de 24 horas, te queda una falta.`
-        : `Listo, tu cupo en *${evento}* quedó cancelado. Con tu suscripción puedes inscribirte a otro evento cuando quieras 😊`;
+        : a.payment_method === 'subscription'
+          ? `Listo, tu cupo en *${evento}* quedó cancelado. Con tu suscripción puedes inscribirte a otro evento cuando quieras 😊`
+          : `Listo, tu cupo en *${evento}* quedó cancelado. Puedes inscribirte a otro evento desde la app cuando quieras 😊`;
     } else if (Number(r.reembolso) > 0) {
       t = `Listo, tu cupo en *${evento}* quedó cancelado. Te quedaron ${pesos(Number(r.reembolso))} de saldo en la app para tu próximo evento 😊`;
     } else if (r.tarde) {
