@@ -17,7 +17,7 @@ const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
 
 // Plantillas (categoria utilidad, idioma "es"). Textos aprobados por Johnatan,
 // iguales a los del admin. {{n}} = variables en orden.
-const PLANTILLAS: Record<string, { cuerpo: string; ejemplo: string[]; boton?: boolean }> = {
+const PLANTILLAS: Record<string, { cuerpo: string; ejemplo: string[]; boton?: boolean; respuestas?: string[] }> = {
   nospi_quedaste_dentro: {
     cuerpo: [
       '¡Hola {{1}}! 👋',
@@ -73,6 +73,26 @@ const PLANTILLAS: Record<string, { cuerpo: string; ejemplo: string[]; boton?: bo
     ].join('\n'),
     ejemplo: ['Laura', 'Cena (8 de enero)', '7:00 p. m.', 'Casa Peppe — Cra. 35 #8A-3, El Poblado', 'Nospi Mesa 10'],
     boton: true,
+  },
+  // "Ya tenemos el lugar" con botones para confirmar o cancelar desde WhatsApp.
+  // Las respuestas las maneja whatsapp-entrante (confirmar -> boton Como llegar;
+  // no puedo ir -> pregunta si esta seguro -> cancela la cita).
+  nospi_lugar_confirmar: {
+    cuerpo: [
+      '¡Hola {{1}}! 👋',
+      '',
+      'Ya tenemos el lugar de *{{2}}* 📍',
+      '📅 {{3}}',
+      '📍 {{4}}',
+      '',
+      `📲 *La dinámica se juega desde el celular.* Instala Nospi hoy para que te avise cuando arranca y no te pierdas ningún match 👉 ${LINK_APP}`,
+      '',
+      '¿Confirmas tu asistencia? Si no puedes ir, avísanos {{5}} y cancelas sin penalidad.',
+      '',
+      '_Equipo Nospi_',
+    ].join('\n'),
+    ejemplo: ['Laura', 'Cena (8 de enero)', 'viernes, 8 de enero a las 7:00 p. m.', 'Casa Peppe — Cra. 43B #12-39, El Poblado', 'hoy antes de las 7:00 p. m.'],
+    respuestas: ['Sí, confirmo', 'No puedo ir'],
   },
   // Version solo informativa de "Quedaste dentro" (Meta paso la original a
   // marketing por la linea de instalar la app). Esta es la que se usa.
@@ -189,6 +209,8 @@ Deno.serve(async (req) => {
         const componentes: any[] = [{ type: 'BODY', text: p.cuerpo, example: { body_text: [p.ejemplo] } }];
         if (p.boton) {
           componentes.push({ type: 'BUTTONS', buttons: [{ type: 'URL', text: 'Cómo llegar', url: `${MAPS}{{1}}`, example: [`${MAPS}6.2088,-75.5673`] }] });
+        } else if (p.respuestas) {
+          componentes.push({ type: 'BUTTONS', buttons: p.respuestas.map((t) => ({ type: 'QUICK_REPLY', text: t })) });
         }
         const r = await graph(`${waba}/message_templates`, 'POST', { name: nombre, language: 'es', category: 'UTILITY', components: componentes });
         resultados[nombre] = r.datos;
