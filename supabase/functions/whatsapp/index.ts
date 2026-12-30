@@ -74,6 +74,34 @@ const PLANTILLAS: Record<string, { cuerpo: string; ejemplo: string[]; boton?: bo
     ejemplo: ['Laura', 'Cena (8 de enero)', '7:00 p. m.', 'Casa Peppe — Cra. 35 #8A-3, El Poblado', 'Nospi Mesa 10'],
     boton: true,
   },
+  // Version solo informativa de "Quedaste dentro" (Meta paso la original a
+  // marketing por la linea de instalar la app). Esta es la que se usa.
+  nospi_inscripcion_confirmada: {
+    cuerpo: [
+      '¡Hola {{1}}! 👋',
+      '',
+      'Tu inscripción a *{{2}}* quedó confirmada.',
+      '📅 {{3}}',
+      '📍 El lugar te lo enviamos un día antes del evento.',
+      '',
+      'Puedes cancelar desde la app hasta 24 h antes y conservas tu saldo. Con menos de 24 h o si no llegas, pierdes el saldo y te queda una falta, y con faltas se suspende la cuenta para reservar.',
+      '📋 https://app.nospi.co/politica-asistencia',
+      '',
+      '_Equipo Nospi_',
+    ].join('\n'),
+    ejemplo: ['Laura', 'Cena (8 de enero)', 'jueves, 8 de enero a las 7:00 p. m.'],
+  },
+  // Version solo informativa de la alerta de division para Johnatan.
+  nospi_aviso_inscritos: {
+    cuerpo: [
+      'Hola {{1}}, el evento *{{2}}* tiene {{3}} inscritos confirmados.',
+      '',
+      'Sugerencia de mesas: {{4}}.',
+      '',
+      'Confirma la división en el panel de administración antes del recordatorio del día del evento.',
+    ].join('\n'),
+    ejemplo: ['Johnatan', 'Cena (8 de enero)', '14', 'Mesa 10 con 7 personas y Mesa 20 con 7 personas'],
+  },
   nospi_alerta_division: {
     cuerpo: [
       'Hola {{1}}, *{{2}}* tiene {{3}} inscritos confirmados.',
@@ -154,7 +182,10 @@ Deno.serve(async (req) => {
 
     if (accion === 'crear_plantillas') {
       const resultados: Record<string, unknown> = {};
+      // body.solo = ['nombre', ...] para crear solo esas (las demas ya existen).
+      const solo: string[] | null = Array.isArray(body.solo) ? body.solo.map(String) : null;
       for (const [nombre, p] of Object.entries(PLANTILLAS)) {
+        if (solo && !solo.includes(nombre)) continue;
         const componentes: any[] = [{ type: 'BODY', text: p.cuerpo, example: { body_text: [p.ejemplo] } }];
         if (p.boton) {
           componentes.push({ type: 'BUTTONS', buttons: [{ type: 'URL', text: 'Cómo llegar', url: `${MAPS}{{1}}`, example: [`${MAPS}6.2088,-75.5673`] }] });
